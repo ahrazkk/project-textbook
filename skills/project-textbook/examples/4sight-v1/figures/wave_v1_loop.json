@@ -1,0 +1,18 @@
+{"w": 760, "t0": 0, "t1": 0.105, "label": "Logic-analyzer view of one Arduino loop: left ping and echo, a 35 ms wait, right ping and echo, another wait, then the printed line.",
+ "channels": [
+  {"name": "TRIG_L", "color": 2, "edges": [[0, 0], [0.0002, 1], [0.00021, 0], [0.0980, 1], [0.09801, 0]]},
+  {"name": "ECHO_L", "color": 6, "edges": [[0, 0], [0.00045, 1], [0.012098, 0]]},
+  {"name": "TRIG_R", "color": 3, "edges": [[0, 0], [0.04710, 1], [0.04711, 0]]},
+  {"name": "ECHO_R", "color": 5, "edges": [[0, 0], [0.04735, 1], [0.06191, 0]]},
+  {"name": "USB TX", "color": 7, "type": "bus", "segs": [[0.0969, 0.0979, "D,200,250,0"]]}
+ ],
+ "measure": [
+  {"a": 0.00045, "b": 0.012098, "ch": 1, "label": "left echo"},
+  {"a": 0.012098, "b": 0.047098, "ch": 0, "label": "delay(35)"},
+  {"a": 0.04735, "b": 0.06191, "ch": 3, "label": "right echo"}
+ ],
+ "marks": [{"t": 0.0969, "label": "prints D,200,250,0"}],
+ "cursors": [0.00045, 0.012098],
+ "dtCalc": {"label": "Distance at 20 °C", "expr": "dt*343.4/2", "unit": "m", "fix": 2},
+ "caption": "Times computed for targets at 2.0 m (left) and 2.5 m (right) at 20 °C. Each sensor's turn here comes round every ~98 ms; with no echo at all it is 120 ms."
+}

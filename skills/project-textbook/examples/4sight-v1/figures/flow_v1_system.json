@@ -1,0 +1,258 @@
+{
+ "w": 760,
+ "h": 386,
+ "label": "4Sight v1 block diagram: two ultrasonic sensors and a button feed an Arduino, which sends text over USB serial to the host; a webcam feeds YOLOv8 on the host; fusion combines both and drives stereo audio; a describe request goes to the ChatGPT cloud API.",
+ "hint": "Click a block to see what it does and isolate its connections.",
+ "groups": [
+  {
+   "x": 420,
+   "y": 10,
+   "w": 212,
+   "h": 366,
+   "label": "HOST (LAPTOP OR PI)"
+  }
+ ],
+ "nodes": [
+  {
+   "id": "usl",
+   "x": 20,
+   "y": 24,
+   "w": 150,
+   "h": 48,
+   "title": "HC-SR04 left",
+   "sub": "times the echo",
+   "glyph": "sensor",
+   "tone": "p1",
+   "info": "HC-SR04 left: fires a 40 kHz chirp and holds ECHO high for the round trip. One distance for its whole ~15° cone."
+  },
+  {
+   "id": "usr",
+   "x": 20,
+   "y": 88,
+   "w": 150,
+   "h": 48,
+   "title": "HC-SR04 right",
+   "sub": "takes turns",
+   "glyph": "sensor",
+   "tone": "p1",
+   "info": "HC-SR04 right: same as the left one, fired 35 ms later so the two don't hear each other (cross-talk)."
+  },
+  {
+   "id": "btn",
+   "x": 20,
+   "y": 152,
+   "w": 150,
+   "h": 48,
+   "title": "Button",
+   "sub": "ask for a description",
+   "glyph": "link",
+   "tone": "muted",
+   "info": "Button on D6 with the internal pull-up: pressed reads LOW and asks the host for a scene description."
+  },
+  {
+   "id": "cam",
+   "x": 20,
+   "y": 300,
+   "w": 150,
+   "h": 48,
+   "title": "USB webcam",
+   "sub": "640×480 frames",
+   "glyph": "cam",
+   "tone": "p3",
+   "info": "USB webcam: plugs into the host, not the Arduino (one frame is 450 times the Arduino's 2 KB of RAM)."
+  },
+  {
+   "id": "ard",
+   "x": 214,
+   "y": 24,
+   "w": 150,
+   "h": 176,
+   "title": "Arduino Nano",
+   "sub": "super-loop · 5 V",
+   "tag": "MCU",
+   "glyph": "chip",
+   "tone": "p2",
+   "info": "Arduino Nano: pings left, waits 35 ms, pings right, waits, reads the button, prints 'D,left,right,button'. It never decides anything itself."
+  },
+  {
+   "id": "ser",
+   "x": 440,
+   "y": 36,
+   "w": 164,
+   "h": 46,
+   "title": "Serial reader",
+   "sub": "latest reading wins",
+   "tone": "p2",
+   "info": "Serial reader thread: parses each text line and keeps only the newest reading with its time."
+  },
+  {
+   "id": "yolo",
+   "x": 440,
+   "y": 106,
+   "w": 164,
+   "h": 46,
+   "title": "YOLOv8",
+   "sub": "boxes + bearing",
+   "glyph": "cpu",
+   "tone": "p3",
+   "info": "YOLOv8 on the host CPU: boxes and classes; the box centre becomes a bearing with the pinhole model (457 px focal length at 70°)."
+  },
+  {
+   "id": "fus",
+   "x": 440,
+   "y": 176,
+   "w": 164,
+   "h": 46,
+   "title": "Fusion",
+   "sub": "what · where · how far",
+   "tone": "accent",
+   "info": "Fusion: pairs each detection with the ultrasonic reading on its side; a close reading with no detection becomes 'obstacle'."
+  },
+  {
+   "id": "aud",
+   "x": 440,
+   "y": 246,
+   "w": 164,
+   "h": 46,
+   "title": "Audio",
+   "sub": "stereo pan + speech",
+   "glyph": "wave",
+   "tone": "p4",
+   "info": "Audio: constant-power stereo panning by bearing, beeps faster when closer, short spoken names."
+  },
+  {
+   "id": "desc",
+   "x": 440,
+   "y": 316,
+   "w": 164,
+   "h": 46,
+   "title": "Describe",
+   "sub": "on button press",
+   "tone": "warn",
+   "info": "Describe: sends what the detector saw to the ChatGPT API and speaks the reply. In a single loop it freezes the warnings while it waits."
+  },
+  {
+   "id": "ear",
+   "x": 648,
+   "y": 246,
+   "w": 104,
+   "h": 46,
+   "title": "Earphones",
+   "glyph": "ear",
+   "tone": "p4",
+   "info": "Stereo earphones on the host. v2 moves urgent warnings to vibration so the ears stay free for traffic."
+  },
+  {
+   "id": "cloud",
+   "x": 648,
+   "y": 316,
+   "w": 104,
+   "h": 46,
+   "title": "ChatGPT",
+   "sub": "cloud API",
+   "glyph": "cloud",
+   "tone": "warn",
+   "info": "ChatGPT API: the one part that leaves the device. Needs the internet, takes seconds, costs per call."
+  }
+ ],
+ "edges": [
+  {
+   "from": "usl",
+   "to": "ard",
+   "label": "ECHO",
+   "fromSide": "right",
+   "toSide": "left",
+   "toOffset": -64,
+   "tone": "p1"
+  },
+  {
+   "from": "usr",
+   "to": "ard",
+   "label": "ECHO",
+   "fromSide": "right",
+   "toSide": "left",
+   "tone": "p1"
+  },
+  {
+   "from": "btn",
+   "to": "ard",
+   "label": "D6",
+   "fromSide": "right",
+   "toSide": "left",
+   "toOffset": 64
+  },
+  {
+   "from": "ard",
+   "to": "ser",
+   "label": "USB serial",
+   "fromSide": "right",
+   "toSide": "left",
+   "flow": true,
+   "tone": "p2"
+  },
+  {
+   "from": "cam",
+   "to": "yolo",
+   "label": "USB video",
+   "fromSide": "right",
+   "toSide": "left",
+   "via": [
+    [
+     412,
+     324
+    ],
+    [
+     412,
+     129
+    ]
+   ],
+   "flow": true,
+   "tone": "p3"
+  },
+  {
+   "from": "ser",
+   "to": "fus",
+   "fromSide": "right",
+   "toSide": "right"
+  },
+  {
+   "from": "yolo",
+   "to": "fus",
+   "label": "boxes",
+   "fromSide": "bottom",
+   "toSide": "top"
+  },
+  {
+   "from": "fus",
+   "to": "aud",
+   "label": "cues",
+   "fromSide": "bottom",
+   "toSide": "top",
+   "tone": "accent"
+  },
+  {
+   "from": "desc",
+   "to": "aud",
+   "label": "reply",
+   "fromSide": "top",
+   "toSide": "bottom"
+  },
+  {
+   "from": "aud",
+   "to": "ear",
+   "fromSide": "right",
+   "toSide": "left",
+   "flow": true,
+   "tone": "p4"
+  },
+  {
+   "from": "desc",
+   "to": "cloud",
+   "fromSide": "right",
+   "toSide": "left",
+   "dashed": true,
+   "tone": "warn"
+  }
+ ],
+ "caption": "Left: everything on the glasses. Right: everything that needs memory, on the host. The colours are kept for the whole book: blue for ultrasonic, orange for the Arduino and its serial link, green for the camera and YOLO, purple for audio, red for the cloud call."
+}

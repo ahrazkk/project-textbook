@@ -1,0 +1,484 @@
+<section class="chapter" id="ch5">
+  <p class="eyebrow">Chapter 5</p>
+  <h2>The custom PCB and the wiring</h2>
+  <p class="lead">The "custom PCB" in the reference design is a small carrier board: the Arduino Nano plugs into it, and it gives every sensor, the button and the microphone a proper connector, with capacitors to keep the 5 V supply steady. It replaces a rat's nest of jumper wires that falls apart when you put the glasses on.</p>
+  <div class="goals"><h4>After this chapter you can</h4><ul>
+    <li>Recite the pin map and draw the board.</li>
+    <li>Explain why each part is on the board (connectors, decoupling, pull-up).</li>
+    <li>Say why v1 needed no level shifting, and why v2 does.</li>
+  </ul></div>
+
+  <h3>Intuition</h3>
+  <p>A <span class="term" tabindex="0" data-tip="A printed circuit board that a ready-made module (here an Arduino Nano) plugs into, adding connectors and support parts. Also called a shield or a breakout.">carrier board</span> is a docking station. The Arduino does the work; the board makes the connections permanent, labelled and hard to knock loose, which matters on something you wear on your face.</p>
+
+  <div class="vfig" data-kind="sch" data-spec="sch_v1_pcb"></div>
+
+  <h3>Mechanism with real numbers</h3>
+  <div class="tw"><table>
+    <thead><tr><th>Connection</th><th>Nano pin</th><th>Why there</th></tr></thead>
+    <tbody>
+      <tr><td>Left TRIG / ECHO</td><td>D2 / D3</td><td>D2 and D3 are the external-interrupt pins (INT0, INT1) <span class="src e">datasheet</span>; the reference code uses only one, but the layout leaves room to time echoes by interrupt later</td></tr>
+      <tr><td>Right TRIG / ECHO</td><td>D4 / D5</td><td>Free digital pins next to the first pair</td></tr>
+      <tr><td>Describe button</td><td>D6 to GND</td><td><code>INPUT_PULLUP</code>: pressed reads LOW; no resistor needed</td></tr>
+      <tr><td>Microphone module (option)</td><td>A0</td><td>Analog input, 10-bit ADC <span class="src e">datasheet</span></td></tr>
+      <tr><td>Power</td><td>5V, GND</td><td>From the host's USB port through the Nano</td></tr>
+    </tbody>
+  </table></div>
+  <p><strong>Power budget.</strong> Each HC-SR04 draws about 15 mA <span class="src e">datasheet</span> and the Nano about 20 mA <span class="src e">estimate</span>, so the board needs about 50 mA <span class="src c">computed</span>, well inside the 500 mA a USB 2.0 port supplies <span class="src e">datasheet</span>. The webcam is on its own USB cable.</p>
+  <p><strong><span class="term" tabindex="0" data-tip="A capacitor placed right at a chip's or module's power pins. It supplies short current bursts locally, so the shared supply line doesn't dip and disturb other parts.">Decoupling</span>.</strong> Each ping draws a short burst of current. A 100 nF capacitor at each sensor connector and a 47 µF bulk capacitor on the 5 V rail (reference values) stop those bursts from dipping the supply the Arduino runs on.</p>
+  <p><strong>No level shifting in v1.</strong> The Nano and the HC-SR04 both run at 5 V, so ECHO's 5 V pulse can go straight into a 5 V pin. In v2 the microcontroller is 3.3 V: a 5 V ECHO would need a divider, for example 1 k&Omega; over 2 k&Omega; gives 5 V &times; 2/3 = 3.33 V <span class="src c">computed</span>, or a 3.3 V-rated sensor.</p>
+
+  <h3>The code</h3>
+  <p>The firmware and the PCB must agree on pins; one header file is the single source of truth.</p>
+  <p class="codefile"><code>arduino/pins.h</code> &middot; pin map, reference code</p>
+<pre><code class="language-cpp">// Must match the carrier PCB silkscreen (rev A).
+#define PIN_TRIG_L 2   // J1 pin 2
+#define PIN_ECHO_L 3   // J1 pin 3 (INT0: interrupt-capable)
+#define PIN_TRIG_R 4   // J2 pin 2
+#define PIN_ECHO_R 5   // J2 pin 3
+#define PIN_BUTTON 6   // SW1 to GND, INPUT_PULLUP
+#define PIN_MIC    A0  // J3 pin 3, only if the mic is fitted
+</code></pre>
+
+  <div class="tw"><table>
+    <thead><tr><th colspan="2">Decision card: a carrier PCB for an Arduino Nano</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Why it was chosen</strong></td><td>Jumper wires fall out when the glasses move; a board makes the prototype survive a competition demo. A Nano carrier is the easiest first PCB: two layers, through-hole headers, no fine-pitch soldering. Board houses make five two-layer boards cheaply (tens of dollars <span class="src e">estimate</span>). It is also a learning milestone: schematic, layout, ordering, assembly.</td></tr>
+      <tr><td><strong>Where it falls short</strong></td><td>It only re-routes pins; there is no protection (no ESD diodes on the USB or sensor lines), no motor driver, no power regulation of its own, and two separate USB cables still run off the glasses.</td></tr>
+      <tr><td><strong>What I'd do now</strong></td><td>v2's desk prototype uses breakout boards on one I&sup2;C chain to de-risk first. The v3 head PCB would add: correct I&sup2;C pull-ups sized for rise time, decoupling per chip, a flyback diode and MOSFET per vibration motor, ESD protection on USB, test points, and a USB hub so one cable carries everything.</td></tr>
+    </tbody>
+  </table></div>
+  <div class="box interview"><span class="label">Say it like this</span><p>"The custom PCB was a carrier for the Arduino: connectors for the two ultrasonic sensors and a button, decoupling capacitors, and USB to the host. Everything was 5 V, so no level shifting. If I asked who laid it out and in which tool, I'd want to check my notes. In v3 I'd design a proper head board with motor drivers, ESD protection and a USB hub."</p></div>
+  <div class="box mistake"><span class="label">Common mistake</span><p>Wiring a button between a pin and 5 V with no resistor. The pin then floats when the button is up and reads random values. Use <code>INPUT_PULLUP</code> and wire the button to ground: pressed = LOW.</p></div>
+
+  <div class="checks"><h4>Check yourself</h4>
+    <details class="q"><summary>The Arduino resets every time both sensors ping. What do you suspect first?</summary><div class="a"><p>Supply dips: the ping bursts pull the 5 V rail down (long thin wires from the USB port, no decoupling). Add the 100 nF caps at the connectors and the bulk capacitor; check the cable; measure the rail with a scope during a ping.</p></div></details>
+    <details class="q"><summary>Why would the same board fry a 3.3 V microcontroller?</summary><div class="a"><p>The HC-SR04's ECHO line swings to 5 V. A 3.3 V chip's pins are not (or only conditionally) 5 V-tolerant. Divide ECHO down (for example 1 k&Omega; / 2 k&Omega; &rarr; 3.33 V) or use a 3.3 V sensor.</p></div></details>
+  </div>
+  <label class="done-row"><input type="checkbox" data-done="ch5"> I've studied this chapter</label>
+</section>
+
+<section class="chapter" id="ch6">
+  <p class="eyebrow">Chapter 6</p>
+  <h2>The serial link: text lines over USB</h2>
+  <p class="lead">The Nano's USB port shows up on the host as a serial port. The Arduino prints one text line per loop; a reader thread on the host splits it, timestamps it and keeps only the newest reading. It is simple and readable, and it can't tell you when something went wrong.</p>
+  <div class="goals"><h4>After this chapter you can</h4><ul>
+    <li>Explain how USB serial works from the Arduino's point of view.</li>
+    <li>Compute the bandwidth used and the time per line.</li>
+    <li>List four failures a plain text protocol cannot detect, and what v2 adds for each.</li>
+  </ul></div>
+
+  <h3>Intuition</h3>
+  <p>It is like texting numbers to a friend with no "delivered" ticks: usually fine, but if a message is garbled or never arrives, neither of you knows. And if the friend's phone dies, you keep reading their last message as if it were current.</p>
+
+  <h3>Mechanism with real numbers</h3>
+  <ul>
+    <li>A USB-to-serial chip on the Nano turns <code>Serial.print</code> into a <span class="term" tabindex="0" data-tip="A serial port that appears on the host (COM5 on Windows, /dev/ttyUSB0 on Linux) when a microcontroller board is plugged in over USB.">virtual COM port</span> on the host.</li>
+    <li>115,200 baud with <span class="term" tabindex="0" data-tip="8 data bits, no parity, 1 stop bit, plus 1 start bit: 10 bits on the wire per byte.">8N1</span> framing carries 11,520 bytes per second <span class="src c">computed</span>. An 11-byte line takes about 1 ms <span class="src c">computed</span>.</li>
+    <li>8.3 lines a second is about 92 bytes per second, under 1% of the link <span class="src c">computed</span>. Bandwidth is not the problem; trust is.</li>
+    <li>Opening the port resets most Arduinos (the host toggles a control line), so the first second or two of data is lost after connecting <span class="src e">estimate</span>.</li>
+  </ul>
+
+  <h3>The code</h3>
+  <p class="codefile"><code>host/serial_reader.py</code> &middot; <code>SerialReader.run()</code>, reference code</p>
+<pre><code class="language-python">def run(self):
+    while True:
+        line = self.port.readline().decode("ascii", "replace").strip()
+        parts = line.split(",")
+        if len(parts) != 4 or parts[0] != "D":
+            continue                                   # half a line, noise: skip
+        left, right, pressed = (int(p) for p in parts[1:])
+        self.latest = Reading(time.monotonic(), left, right, pressed == 1)
+
+def fresh(self, max_age_s=0.5):
+    r = self.latest                                    # stale data must not look current
+    return r if r and time.monotonic() - r.t < max_age_s else None
+</code></pre>
+
+  <div class="widget" id="w-serial">
+    <span class="label">Try it</span>
+    <p class="title">Break the link and see who notices</p>
+    <p class="note" style="margin-top:0">Left: the v1 reader (<code>SerialReader.run()</code> above). Right: what v2's frame checks (CRC-16, sequence number, heartbeat age) would conclude about the same bytes. Each button injects one fault into the next line.</p>
+    <div class="controls">
+      <button class="btn primary" type="button" id="sr-ok">Send a good line</button>
+      <button class="btn" type="button" id="sr-flip">Corrupt a digit</button>
+      <button class="btn" type="button" id="sr-drop">Drop a line</button>
+      <button class="btn" type="button" id="sr-half">Half a line (just connected)</button>
+      <button class="btn" type="button" id="sr-dead">Unplug for 2 s</button>
+      <button class="btn" type="button" id="sr-reset">Reset</button>
+    </div>
+    <div class="stats" id="sr-stats"></div>
+    <div class="trace" id="sr-log" aria-live="polite"></div>
+  </div>
+
+  <div class="tw"><table>
+    <thead><tr><th>Failure</th><th>What v1 (text lines) does</th><th>What v2 adds</th></tr></thead>
+    <tbody>
+      <tr><td>A line is corrupted but still parses ("D,12,87,0" instead of "D,123,87,0")</td><td>Believes it</td><td><span class="term" tabindex="0" data-tip="Cyclic redundancy check: a short checksum computed over a message; the receiver recomputes it and drops the message if they differ. v2 uses CRC-16.">CRC</span>-16 on every frame</td></tr>
+      <tr><td>A line is lost</td><td>Can't tell</td><td>Sequence numbers: a gap is counted and logged</td></tr>
+      <tr><td>Lines run together or a frame boundary is lost</td><td>Splits on newline, can mis-parse</td><td><span class="term" tabindex="0" data-tip="Consistent Overhead Byte Stuffing: encodes each binary message so the byte 0x00 never appears inside it, then ends it with 0x00. The receiver always knows where a frame ends.">COBS</span> framing with a zero byte between frames</td></tr>
+      <tr><td>The other side dies</td><td>Keeps the last reading unless you add an age check</td><td><span class="term" tabindex="0" data-tip="A small message sent at a fixed rate to prove the sender is alive. Missing heartbeats trigger a fallback.">Heartbeats</span> both ways; the microcontroller goes standalone after 500 ms of silence</td></tr>
+    </tbody>
+  </table></div>
+
+  <div class="tw"><table>
+    <thead><tr><th colspan="2">Decision card: ASCII lines over USB serial</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Why it was chosen</strong></td><td>Zero extra hardware (the USB cable is already there for power). <code>Serial.println</code> on one side and <code>readline</code> on the other: working in minutes. Human-readable, so you can debug with the Serial Monitor. Bandwidth is tiny.</td></tr>
+      <tr><td><strong>Where it falls short</strong></td><td>No integrity check, no loss detection, no liveness check, and a reset on connect. Fine for a demo; not for something a person's safety relies on.</td></tr>
+      <tr><td><strong>What I'd do now</strong></td><td>Binary messages framed with COBS, a CRC-16, sequence numbers, heartbeats both ways and timestamps for time sync (v2's protocol, mirrored in C and Python and tested against each other).</td></tr>
+    </tbody>
+  </table></div>
+  <div class="box mistake"><span class="label">Common mistake</span><p>"USB already has error checking, so I don't need a CRC." USB checks each packet on the wire, but your bytes can still be split across reads, lost in your own buffers, or arrive after a device reset, and your parser can mis-sync. End-to-end checks catch what the transport can't see.</p></div>
+  <div class="box interview"><span class="label">Say it like this</span><p>"v1 printed comma-separated text over USB serial, about 8 lines a second, under 1% of a 115,200-baud link. It was easy to debug but had no checksum, no sequence numbers and no heartbeat, so a bad line, a lost line or a dead Arduino all went unnoticed. v2 uses COBS framing, CRC-16, sequence numbers and heartbeats."</p></div>
+
+  <div class="checks"><h4>Check yourself</h4>
+    <details class="q"><summary>Why does the reader keep only the latest reading instead of a queue?</summary><div class="a"><p>For warnings only the newest distance matters. A queue that the host reads slower than it fills makes the readings older and older (latency grows without bound). "Latest wins" keeps the age bounded; v2 applies the same rule to camera frames.</p></div></details>
+    <details class="q"><summary>What does <code>fresh(max_age_s=0.5)</code> protect against?</summary><div class="a"><p>A dead or unplugged Arduino. Without it the last distance stays "latest" forever and the system would keep using a reading from minutes ago. With it, the host knows it has no range data and can say so.</p></div></details>
+  </div>
+  <label class="done-row"><input type="checkbox" data-done="ch6"> I've studied this chapter</label>
+</section>
+
+<section class="chapter" id="ch7">
+  <p class="eyebrow">Chapter 7</p>
+  <h2>The host computer and YOLOv8: what and where</h2>
+  <p class="lead">The host grabs webcam frames with OpenCV, runs YOLOv8 to get boxes and classes, and turns each box's position into a direction using the camera's focal length. It can also guess distance from a box's size. Whether the host was a laptop or a Raspberry Pi changes the speed, not the design.</p>
+  <div class="goals"><h4>After this chapter you can</h4><ul>
+    <li>Explain what YOLO outputs and what <span class="term" tabindex="0" data-tip="Non-maximum suppression: deletes overlapping duplicate boxes for the same object, keeping the most confident. YOLOv8 needs it; YOLO26 is trained not to.">NMS</span> is.</li>
+    <li>Turn a pixel column into a bearing and a clock direction with the <span class="term" tabindex="0" data-tip="The camera model where every 3D point projects through one point onto the image plane. Pixel offset = focal length (in pixels) &times; tan(angle).">pinhole model</span>.</li>
+    <li>Give three honest reasons for a laptop and three for a Raspberry Pi, and say what you'd choose now.</li>
+  </ul></div>
+
+  <h3>Intuition</h3>
+  <p>The camera is a window with a grid on it. Something in the middle column is straight ahead; something near the right edge is off to the right. How far right, in degrees, depends on how wide the window is (the field of view).</p>
+
+  <h3>Mechanism with real numbers</h3>
+  <ol>
+    <li><strong>Capture.</strong> <code>cv2.VideoCapture(0)</code> reads a <span class="term" tabindex="0" data-tip="USB Video Class: the standard that makes webcams work without drivers.">UVC</span> webcam, for example at 640&times;480.</li>
+    <li><strong>Detect.</strong> YOLOv8n (Ultralytics, pretrained on <span class="term" tabindex="0" data-tip="Common Objects in Context: the 80-class dataset most detectors are trained on (person, car, chair...). It has no class for stairs, curbs, poles or doors.">COCO</span>) returns boxes, classes and confidences, after NMS removes duplicates.</li>
+    <li><strong>Direction.</strong> <span class="term" tabindex="0" data-tip="The focal length expressed in pixels: fx = (image width / 2) / tan(horizontal field of view / 2).">Focal length in pixels</span>: fx = 320 / tan(35&deg;) = 457 px for a 640-wide image with a 70&deg; field of view <span class="src c">computed</span>. A box centred at x = 500: <span class="term" tabindex="0" data-tip="The horizontal angle of an object from straight ahead; + is right. Spoken as a clock direction: 12 o'clock is straight ahead, 30 degrees per hour.">bearing</span> = atan((500 &minus; 320)/457) = 21.5&deg; right, spoken as "1 o'clock" <span class="src c">computed</span>.</li>
+    <li><strong>Distance from size.</strong> Z = f&middot;H/h: a 1.7 m person whose box is 300 px tall is 457 &times; 1.7 / 300 = 2.59 m away <span class="src c">computed</span>. A &plusmn;10% box error gives 2.35&ndash;2.88 m <span class="src c">computed</span>. It fails when the box is cut off by the frame edge (v2 learned this the hard way: Chapter 16).</li>
+  </ol>
+  <div class="widget" id="w-cam">
+    <span class="label">Try it</span>
+    <p class="title">Camera geometry lab: from a box to a direction and a distance</p>
+    <p class="note" style="margin-top:0">Same formulas as <code>detect()</code>: fx = (W/2)/tan(FOV/2); bearing = atan((centre &minus; W/2)/fx); size distance = fx &times; 1.7 m / box height. "Code assumes 70&deg;" shows what happens when the lens changes but the code doesn't.</p>
+    <div class="controls">
+      <label for="cm-x">Box centre x <input id="cm-x" type="range" min="10" max="630" step="1" value="500"></label>
+      <label for="cm-h">Box height <input id="cm-h" type="range" min="20" max="470" step="1" value="300"></label>
+      <label for="cm-f">Real lens FOV <input id="cm-f" type="range" min="50" max="110" step="1" value="70"></label>
+      <label><input id="cm-cut" type="checkbox"> Feet cut off by the frame (only 60% of the body visible)</label>
+    </div>
+    <div class="viz" id="cm-viz"></div>
+    <div class="stats" id="cm-stats"></div>
+  </div>
+
+  <div class="box number"><span class="label">The numbers you can actually quote</span><p>No v1 timing survives. On this laptop (i7-11370H, CPU only), the v2 detector YOLO26n took <strong>43.1 ms</strong> median per image <span class="src m">measured</span> and <strong>47 ms</strong> median on the live webcam <span class="src m">measured</span>. YOLOv8n is a similar size, so expect the same order <span class="src e">estimate</span>. Say "a few tens of milliseconds on a laptop CPU" for v1, and quote the measured numbers as v2's.</p></div>
+
+  <h3>The code</h3>
+  <p class="codefile"><code>host/vision.py</code> &middot; <code>detect()</code>, reference code</p>
+<pre><code class="language-python">FX = (640 / 2) / math.tan(math.radians(70 / 2))     # 457 px
+
+def detect(model, frame):
+    out = []
+    for box in model.predict(frame, imgsz=640, conf=0.4, verbose=False)[0].boxes:
+        x1, y1, x2, y2 = box.xyxy[0].tolist()
+        bearing = math.degrees(math.atan(((x1 + x2) / 2 - 320) / FX))
+        cls = model.names[int(box.cls)]
+        size_m = FX * 1.7 / (y2 - y1) if cls == "person" and y2 - y1 > 4 else None
+        out.append(Det(cls, float(box.conf), bearing, size_m))
+    return out
+</code></pre>
+
+  <div class="tw"><table>
+    <thead><tr><th colspan="2">Decision card: the host computer (laptop or Raspberry Pi: confirm which v1 used)</th></tr></thead>
+    <tbody>
+      <tr><td><strong>If it was a laptop: why</strong></td><td>Already owned, so free. Fast enough to run YOLOv8 in real time out of the box. The whole team could develop and debug on it. Webcam and earphones just plug in. For a competition demo, speed of development beats wearability.</td></tr>
+      <tr><td><strong>If it was a Raspberry Pi: why</strong></td><td>Cheap and small enough to wear on a belt. Runs the same Python and OpenCV as the laptop. USB for the webcam and the Arduino, a headphone jack on models before the Pi 5. It looks like a real wearable in a demo.</td></tr>
+      <tr><td><strong>Where it falls short</strong></td><td>Laptop: not wearable, heavy, battery-hungry, and it runs the warnings in the same Python loop as everything else. Raspberry Pi: CPU-only YOLO is slow (a few frames a second on older Pis <span class="src e">estimate</span>), it gets hot in a pocket, and it is still a Linux computer that can freeze. Either way the safety path depends on a full operating system.</td></tr>
+      <tr><td><strong>What I'd do now</strong></td><td>Develop on the laptop first (fast iteration, measured baselines), then port to a <strong>Raspberry Pi 5</strong> as the wearable host (4 GB about $85 <span class="src e">estimate</span>, about 4.8 W idle and 11.6 W under full load in a third-party test <span class="src e">estimate</span>), with an AI accelerator HAT or the Raspberry Pi AI Camera if the CPU is too slow. And take the safety loop off the host entirely (Chapter 16).</td></tr>
+      <tr><td><strong>Detector</strong></td><td>YOLOv8 was the current, best-documented detector with a one-line Python API. Now: YOLO26n, which needs no NMS step (simpler and more predictable timing on small hardware). Both are AGPL-3.0 licensed (Ultralytics), which matters if the code is ever sold.</td></tr>
+    </tbody>
+  </table></div>
+
+  <div class="box mistake"><span class="label">Common mistake</span><p>Repeating "99% detection accuracy" from the old portfolio text. Accuracy of what, on which test set, under which conditions? Detectors are scored with mAP on a named dataset. Never repeat the 99%; if asked, say: "I wouldn't quote that figure today; it wasn't a proper evaluation. v2 logs measured numbers with their conditions."</p></div>
+  <div class="box why"><span class="label">Why pretrained COCO, and what it can't see</span><p>The README mentions a "custom-trained neural network" (<strong>confirm</strong> whether that happened and on what). A COCO-pretrained YOLO already knows people, cars, chairs and benches, but COCO has no stairs, curbs, poles or doors: exactly the obstacles a blind pedestrian meets. That is a real limit to name, and the reason range sensors carry the safety job.</p></div>
+  <div class="box interview"><span class="label">Say it like this</span><p>"The host ran YOLOv8 on the webcam with OpenCV. I turned each box centre into a bearing with the pinhole model, atan of the pixel offset over the focal length in pixels, and spoke it as a clock direction. For people I could also estimate distance from box height. The detector only answers 'what' and 'which direction'; the range sensor answers 'how far'."</p></div>
+
+  <div class="checks"><h4>Check yourself</h4>
+    <details class="q"><summary>The webcam is swapped for one with a 90&deg; field of view and nobody changes the code. What goes wrong?</summary><div class="a"><p>FX is still 457 px but the true focal length is now 320 / tan(45&deg;) = 320 px, so every bearing is too small (things look closer to straight ahead than they are) and every size-based distance is too large. Field of view (or a calibration) is part of the geometry, not a detail.</p></div></details>
+    <details class="q"><summary>Why does a person whose feet are cut off by the frame bottom read too far with the size formula?</summary><div class="a"><p>The box height h is only part of the body, but the formula assumes the full 1.7 m, so Z = f&middot;1.7/h comes out too large. v2 measured exactly this and switched to a width-based guess when the top or bottom is cut off.</p></div></details>
+    <details class="q"><summary>Give two different, honest reasons someone might pick a laptop for v1 and one reason it was the wrong long-term choice.</summary><div class="a"><p>Free (already owned) and fast enough for YOLO without any optimisation; also the whole team could develop on it. Long term: it is not wearable, and it puts the safety warnings behind a general-purpose OS and a Python loop.</p></div></details>
+  </div>
+  <label class="done-row"><input type="checkbox" data-done="ch7"> I've studied this chapter</label>
+</section>
+
+<section class="chapter" id="ch8">
+  <p class="eyebrow">Chapter 8</p>
+  <h2>Fusion: matching "what" to "how far"</h2>
+  <p class="lead">The camera knows what and which direction; the ultrasonic sensors know how far on each side. Fusion pairs them by direction: a person at 11 o'clock takes the left sensor's distance. Anything a sensor sees close that the camera can't name is still reported, as an "obstacle".</p>
+  <div class="goals"><h4>After this chapter you can</h4><ul>
+    <li>Apply the v1 fusion rule to an example by hand.</li>
+    <li>Explain why "unknown obstacle" must exist, and why "no echo" never means clear.</li>
+    <li>Name the two situations where v1 fusion gives a wrong answer.</li>
+  </ul></div>
+
+  <h3>Intuition</h3>
+  <p>One witness saw a red car on the left; another heard something 2 m away on the left. Put the stories together: a red car, about 2 m, on the left. Fusion is lining up witnesses by direction.</p>
+
+  <figure>
+    <div class="canvas">
+    <svg viewBox="0 0 760 250" role="img" aria-label="Top-down view: the wearer at the bottom. Two ultrasonic cones angled 15 degrees left and right. The camera's 70 degree view spans both. A person at minus 20 degrees falls in the left cone, which reads 1.8 metres, so the fused result is person, 11 o'clock, 2 metres.">
+      <circle cx="380" cy="225" r="10" class="bx-a"/>
+      <text x="380" y="248" text-anchor="middle" class="t-s">wearer</text>
+      <path d="M380,225 L230,15 L530,15 Z" class="bx-d"/>
+      <text x="530" y="34" class="t-s">camera view, 70&deg;</text>
+      <path d="M380,225 L272,30 L340,24 Z" class="c1"/>
+      <path d="M380,225 L420,24 L488,30 Z" class="c1"/>
+      <text x="252" y="58" class="t-s">left cone</text>
+      <text x="470" y="58" class="t-s">right cone</text>
+      <circle cx="318" cy="85" r="9" class="bx-w"/>
+      <text x="300" y="112" text-anchor="end" class="t-w">person at &minus;20&deg;</text>
+      <text x="300" y="128" text-anchor="end" class="t-w">left reads 1.8 m</text>
+      <rect x="560" y="140" width="190" height="56" rx="4" class="bx-a"/>
+      <text x="655" y="162" text-anchor="middle" class="t-b">"person, 11 o'clock,</text>
+      <text x="655" y="180" text-anchor="middle" class="t-b">2 metres"</text>
+    </svg>
+    </div>
+    <figcaption>The reference mounting: two sensors angled about 15&deg; out, overlapping in the middle; the camera sees across both. Direction comes from the camera, distance from the sensor on that side.</figcaption>
+  </figure>
+
+  <h3>The rule, with numbers</h3>
+  <ol>
+    <li>For each detection: bearing below &minus;5&deg; uses the left reading, above +5&deg; the right, in between the nearer of the two (reference thresholds).</li>
+    <li>If that reading is valid and under 3 m, it is the object's distance. Otherwise use the size guess if there is one, otherwise "distance unknown".</li>
+    <li>If a sensor reads under 1.2 m and no detection sits on its side, report an "obstacle" on that side: the camera can't name everything (COCO has no poles or doors).</li>
+    <li>A reading of &minus;1 (no echo) is <em>unknown</em>. It never becomes "clear".</li>
+  </ol>
+  <p>Example: a person centred at x = 140 px has bearing atan((140 &minus; 320)/457) = &minus;21.5&deg;, "11 o'clock" <span class="src c">computed</span>. The left sensor reads 180 cm, so the system says "person, 11 o'clock, 2 metres" (rounded to the nearest spoken distance band).</p>
+
+  <div class="widget" id="w-fuse">
+    <span class="label">Try it</span>
+    <p class="title">Fusion playground: what v1 would say</p>
+    <p class="note" style="margin-top:0">Mirrors <code>fuse()</code> below, with the ping model of Chapter 3: each side reports its nearest echo; the detection takes the reading on its side if it is under 3 m, else a size guess; a close reading with no detection on that side becomes "obstacle". Compare the spoken result with the truth line.</p>
+    <div class="controls">
+      <label for="fu-b">Person bearing <input id="fu-b" type="range" min="-35" max="35" step="1" value="-20"></label>
+      <label for="fu-d">Person distance <input id="fu-d" type="range" min="0.3" max="4.5" step="0.05" value="2.0"></label>
+      <label for="fu-p">Pole on the left at <input id="fu-p" type="range" min="0.3" max="5" step="0.05" value="5"></label>
+    </div>
+    <div class="controls">
+      <label><input id="fu-coat" type="checkbox"> Soft coat (no echo from the person)</label>
+      <label><input id="fu-seen" type="checkbox" checked> Camera detects the person</label>
+    </div>
+    <div class="stats" id="fu-stats"></div>
+    <div class="trace" id="fu-log" aria-live="polite"></div>
+  </div>
+
+  <h3>The code</h3>
+  <p class="codefile"><code>host/fusion.py</code> &middot; <code>fuse()</code>, reference code</p>
+<pre><code class="language-python">def fuse(dets, reading):
+    out = []
+    for d in dets:
+        cm = side_reading(reading, d.bearing)      # left / right / nearer of both
+        if cm is not None and 0 &lt; cm &lt; 300:
+            out.append(Cue(d.cls, d.bearing, cm / 100, "ultrasonic"))
+        else:
+            out.append(Cue(d.cls, d.bearing, d.size_m, "size guess" if d.size_m else None))
+    for side, cm, bearing in (("left", reading.left, -15), ("right", reading.right, 15)):
+        if 0 &lt; cm &lt; 120 and not any(on_side(d.bearing, side) for d in dets):
+            out.append(Cue("obstacle", bearing, cm / 100, "ultrasonic"))
+    return out
+</code></pre>
+
+  <div class="box mistake"><span class="label">Where v1 fusion is wrong</span><p><strong>Two things on one side.</strong> The left sensor reports the <em>nearest</em> thing in its cone. A wall at 0.8 m and a person at 2 m on the left both get "0.8 m": the person is announced too close. <strong>Nothing echoes.</strong> A person in a soft coat gives no echo, so the person gets only a size guess or "unknown". v2 maps an 8&times;8 grid of distances onto each box (each object gets the zones it actually covers) and treats anything the grid sees that no detection explains as an unknown obstacle.</p></div>
+
+  <div class="tw"><table>
+    <thead><tr><th colspan="2">Decision card: direction-matching fusion</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Why it was chosen</strong></td><td>With two sensors, "left or right" is all the direction you have, so matching by side is the natural rule. A dozen lines, easy to explain to judges, and it already answers "what, where, how far".</td></tr>
+      <tr><td><strong>Where it falls short</strong></td><td>One number per side: objects mask each other; no way to tell a wall from a person; the size guess breaks on cut-off boxes; no tracking, so the same person is announced again and again.</td></tr>
+      <tr><td><strong>What I'd do now</strong></td><td>Map each box onto the ToF zones it covers and take a low percentile (the object is the nearest thing in its box). Track objects across frames so each is announced once. Keep "unknown obstacle" for anything the range grid sees that no box explains. That is v2's fusion and hazard tracker.</td></tr>
+    </tbody>
+  </table></div>
+  <div class="box interview"><span class="label">Say it like this</span><p>"Fusion paired each detection with the ultrasonic reading on its side: the camera gave what and which direction, the sensor gave how far. Anything close that the camera couldn't name was still reported as an obstacle, and no echo was treated as unknown, never clear. The weakness was one number per side, so I moved to a 64-zone sensor in v2."</p></div>
+
+  <div class="checks"><h4>Check yourself</h4>
+    <details class="q"><summary>The left sensor reads 70 cm and YOLO sees nothing. What should v1 say, and why?</summary><div class="a"><p>"Obstacle, left" (with a fast beep). Something solid is close; the camera's silence only means it is not one of COCO's 80 classes, or it is too close or dark to recognise. Unknown is still a hazard.</p></div></details>
+    <details class="q"><summary>Why must "no echo" never be turned into "the way is clear"?</summary><div class="a"><p>No echo also happens with soft or angled surfaces, out-of-range targets and sensor faults. Saying "clear" would be a false reassurance exactly when the sensor can't see. The system can say what it detected, never that nothing is there.</p></div></details>
+  </div>
+  <label class="done-row"><input type="checkbox" data-done="ch8"> I've studied this chapter</label>
+</section>
+
+<section class="chapter" id="ch9">
+  <p class="eyebrow">Chapter 9</p>
+  <h2>Directional audio: making a sound come from the left</h2>
+  <p class="lead">"3D audio" in a student prototype is most honestly stereo panning: play the beep louder in the left ear for something on the left. Beep faster as things get closer, and say short phrases for named objects. It works, and it competes with the sounds a blind pedestrian relies on.</p>
+  <div class="goals"><h4>After this chapter you can</h4><ul>
+    <li>Compute left and right gains with the <span class="term" tabindex="0" data-tip="A panning rule where left gain = cos(&theta;) and right gain = sin(&theta;), so total power stays constant as a sound moves across; the centre is -3 dB in each ear.">constant-power pan law</span>.</li>
+    <li>Explain the difference between panning and true 3D audio (<span class="term" tabindex="0" data-tip="Head-related transfer function: how your head and ears filter sound from each direction. Rendering with HRTFs makes headphone audio seem to come from a 3D location.">HRTF</span>).</li>
+    <li>Say why v2 moved urgent warnings to vibration.</li>
+  </ul></div>
+
+  <h3>Intuition</h3>
+  <p>Close your eyes; a friend speaks louder into your left ear: they are on your left. Panning does only that. Real 3D audio also copies the tiny delays and tone changes your head and ears add, which is much harder and works poorly through bone-conduction headphones.</p>
+
+  <h3>Mechanism with real numbers</h3>
+  <ul>
+    <li>Map the bearing (&minus;35&deg; to +35&deg;) to p in 0&ndash;1, then &theta; = p&middot;&pi;/2; left gain = cos&theta;, right gain = sin&theta;.</li>
+    <li>Straight ahead: 0.707 in each ear, &minus;3 dB each <span class="src c">computed</span>. At &minus;21.5&deg; (11 o'clock): left 0.954 (&minus;0.4 dB), right 0.298 (&minus;10.5 dB) <span class="src c">computed</span>.</li>
+    <li>Beep interval = distance / 2, kept between 0.15 s and 1 s (reference rule): 1 s at 2 m, 0.5 s at 1 m, 0.15 s from 0.3 m <span class="src c">computed</span>.</li>
+    <li>Speech is slow: "person, 1 o'clock, 2 metres" took <strong>1.61 s</strong> with the Windows voice in v2 <span class="src m">measured</span>. Announce each object once, not every frame.</li>
+  </ul>
+
+  <div class="widget" id="w-pan">
+    <span class="label">Try it</span>
+    <p class="title">Where does the beep sound, and how fast?</p>
+    <p class="note" style="margin-top:0">Same formulas as <code>pan_gains()</code> and <code>beep_interval()</code> below.</p>
+    <div class="controls">
+      <label for="pan-b">Bearing <input id="pan-b" type="range" min="-35" max="35" step="0.5" value="-21.5"></label>
+      <label for="pan-d">Distance <input id="pan-d" type="range" min="0.2" max="3" step="0.05" value="1.8"></label>
+      <button class="btn primary" type="button" id="pan-play">Play beeps (headphones)</button>
+    </div>
+    <div class="viz" id="pan-viz"></div>
+    <div class="stats" id="pan-stats"></div>
+  </div>
+
+  <h3>The code</h3>
+  <p class="codefile"><code>host/audio.py</code> &middot; <code>pan_gains()</code> and <code>beep_interval()</code>, reference code</p>
+<pre><code class="language-python">def pan_gains(bearing_deg, half_fov=35.0):
+    p = min(1.0, max(0.0, (bearing_deg + half_fov) / (2 * half_fov)))
+    theta = p * math.pi / 2
+    return math.cos(theta), math.sin(theta)        # (left, right)
+
+def beep_interval(distance_m):
+    return min(1.0, max(0.15, distance_m / 2))     # closer = faster
+</code></pre>
+
+  <div class="tw"><table>
+    <thead><tr><th colspan="2">Decision card: stereo audio through earphones</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Why it was chosen</strong></td><td>No extra hardware: every laptop and most Pis have audio out. Panning is a few lines of maths. Speech gives the "what" that a beep can't. "3D audio" sounds impressive in a pitch.</td></tr>
+      <tr><td><strong>Where it falls short</strong></td><td>Earphones cover the ears blind pedestrians use for traffic. Speech is slow (1.6 s for one phrase <span class="src m">measured</span>, v2). Many objects means a flood of sound. Bluetooth earbuds add a noticeable delay (roughly 100&ndash;300 ms <span class="src e">estimate</span>). "3D" was an oversell for panning.</td></tr>
+      <tr><td><strong>What I'd do now</strong></td><td>Vibration motors on the temples for urgent warnings (fast, private, ears free), driven by the microcontroller so they work even if the host crashes. Bone-conduction headphones, wired, for short earcons and speech. An arbiter that rate-limits, announces each tracked object once, and never says "clear" or "safe".</td></tr>
+    </tbody>
+  </table></div>
+  <div class="box mistake"><span class="label">Common mistake</span><p>Calling panning "3D audio" in an interview without qualifying it. Say: "directional audio, done as constant-power stereo panning". If they ask about 3D, explain HRTFs and why you didn't need them.</p></div>
+  <div class="box interview"><span class="label">Say it like this</span><p>"The 'directional audio' was constant-power stereo panning by bearing: cos and sin of the pan angle, so the loudness stays even as a sound moves across. Beeps sped up as things got closer, and named objects were spoken. In v2 I moved urgent warnings to vibration, because covering a blind user's ears with beeps competes with traffic sounds."</p></div>
+
+  <div class="checks"><h4>Check yourself</h4>
+    <details class="q"><summary>Why cos/sin instead of simply left = 1 &minus; p, right = p?</summary><div class="a"><p>With linear gains, the centre plays 0.5 in each ear, so total power (0.5&sup2; + 0.5&sup2; = 0.5) dips by 3 dB and a sound seems to get quieter as it passes the middle. cos&sup2; + sin&sup2; = 1 keeps the power constant.</p></div></details>
+    <details class="q"><summary>Five people are in view. What does a naive v1 do, and what is the fix?</summary><div class="a"><p>It announces all five, every frame: a wall of speech, and the important one (the nearest, coming closer) is lost. Fix: track objects, rank them by danger, rate-limit speech, and announce each object once (v2's arbiter).</p></div></details>
+  </div>
+  <label class="done-row"><input type="checkbox" data-done="ch9"> I've studied this chapter</label>
+</section>
+
+<section class="chapter" id="ch10">
+  <p class="eyebrow">Chapter 10</p>
+  <h2>Scene description and the microphone</h2>
+  <p class="lead">Ask "what's around me?" and get one spoken sentence back. In v1 that was a ChatGPT API call: send what the camera sees, receive a description, read it aloud. It is the most impressive feature in a demo and the least suitable for safety: it needs the internet, takes seconds and sends data off the device.</p>
+  <div class="goals"><h4>After this chapter you can</h4><ul>
+    <li>Describe the request path from button press to spoken sentence.</li>
+    <li>Explain two designs for the microphone and which is realistic.</li>
+    <li>Answer the "on-device AI or cloud?" question precisely.</li>
+  </ul></div>
+
+  <h3>Intuition</h3>
+  <p>It is phoning a friend who can see your photo: a great answer, but slow, it needs signal, and you have shared the photo. You don't call that friend to ask whether to stop walking.</p>
+
+  <h3>Mechanism</h3>
+  <ol>
+    <li>Trigger: press the button on the PCB (the line's last field becomes 1), or speak a request into the microphone.</li>
+    <li>The host sends either the current frame or, cheaper and more private, the list of detections as text ("person 11 o'clock 2 m; chair 1 o'clock") to the <span class="term" tabindex="0" data-tip="Application programming interface: here, a web endpoint you send a request to and get a response from, billed per use.">API</span>.</li>
+    <li>The reply is spoken with <span class="term" tabindex="0" data-tip="Text to speech: software that reads text aloud.">text-to-speech</span>.</li>
+    <li>Latency: a cloud round trip of seconds <span class="src e">estimate</span>, plus about 1.6 s per spoken phrase (measured for v2's voice) <span class="src m">measured</span>.</li>
+  </ol>
+
+  <h3>The microphone: two designs (confirm which v1 used)</h3>
+  <div class="tw"><table>
+    <thead><tr><th>Design</th><th>How</th><th>Verdict</th></tr></thead>
+    <tbody>
+      <tr><td>A. Microphone on the host (headset or USB mic)</td><td>The host records the request and converts speech to text.</td><td>Realistic: speech recognition needs the host's memory and CPU anyway. Reference design.</td></tr>
+      <tr><td>B. Microphone module on the PCB, read by the Arduino</td><td>An electret module into A0. The Arduino's analogRead takes about 100 µs, so at most about 10,000 samples/s <span class="src e">datasheet</span>. Streaming 8-bit audio at 8 kHz is 8,000 B/s, 69% of the serial link <span class="src c">computed</span>.</td><td>Possible but poor quality and it would crowd the sensor data. More plausible on the PCB: a simple sound-level trigger (a clap or a "wake" noise) rather than speech. Confirm what it did.</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>The code</h3>
+  <p class="codefile"><code>host/describe.py</code> &middot; <code>describe()</code>, reference code</p>
+<pre><code class="language-python">def describe(dets):
+    seen = "; ".join(f"{d.cls} {clock(d.bearing)} o'clock" for d in dets) or "no objects detected"
+    reply = client.chat.completions.create(
+        model=MODEL,
+        messages=[{"role": "system", "content": "Describe the scene for a blind pedestrian "
+                   "in under 20 words. Never say the path is clear or safe."},
+                  {"role": "user", "content": seen}],
+        timeout=5)                                 # never block forever
+    return reply.choices[0].message.content
+</code></pre>
+
+  <div class="tw"><table>
+    <thead><tr><th colspan="2">Decision card: a cloud language model for descriptions</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Why it was chosen</strong></td><td>Huge "wow" for very little code. No model to train or host. It answers open questions ("what's on the table?") that a fixed detector can't. It was the newest thing at the time, and judges loved it.</td></tr>
+      <tr><td><strong>Where it falls short</strong></td><td>Needs a connection; seconds of latency; costs per call; sends camera data (possibly faces) to a third party; and if the call runs in the same loop as the warnings, the warnings freeze while it waits. The README's "on-device edge AI" was not true of this part.</td></tr>
+      <tr><td><strong>What I'd do now</strong></td><td>Keep it as an on-request "describe" mode, never for safety. In its own thread with a timeout. Blur every person's head region on the device before anything is sent. Ban "clear" and "safe" in the reply. v2 does exactly this with Claude.</td></tr>
+    </tbody>
+  </table></div>
+  <div class="box mistake"><span class="label">Common mistake</span><p>Mixing up "local" and "cloud". Be exact: "YOLO ran locally on the host; the description was a ChatGPT API call over the internet." An interviewer who catches "on-device AI" stretched over a cloud call stops trusting the rest.</p></div>
+  <div class="box interview"><span class="label">Say it like this</span><p>"Pressing the button sent what the detector saw to the ChatGPT API and read the one-sentence reply aloud. It was a cloud call, so it was on request only and never part of the warning path. In v2 the describe mode blurs faces on the device first, runs in its own thread with a timeout, and is never allowed to say 'clear' or 'safe'."</p></div>
+
+  <div class="checks"><h4>Check yourself</h4>
+    <details class="q"><summary>The describe call takes 4 s on bad Wi-Fi. What happens to the beeps in a single-loop v1, and how do you fix it?</summary><div class="a"><p>The loop is stuck in the call, so for 4 s no new frames, no fusion and no beeps: a person walking at 1.4 m/s covers 5.6 m. Fix: run the call in its own thread with a timeout; better, move warnings off the host entirely (v2).</p></div></details>
+    <details class="q"><summary>Why might sending detections as text beat sending the image?</summary><div class="a"><p>Smaller (faster, cheaper), and no picture of people leaves the device. The cost: the model only knows what the detector found, so it can't describe things outside COCO's classes.</p></div></details>
+  </div>
+  <label class="done-row"><input type="checkbox" data-done="ch10"> I've studied this chapter</label>
+</section>
+
+<section class="chapter" id="ch11">
+  <p class="eyebrow">Chapter 11</p>
+  <h2>Power, wearing it, and the parts list</h2>
+  <p class="lead">In v1 the host's battery powers everything: the Arduino board and the webcam take their 5 V from USB. On the head go the sensors, the camera and the small PCB; everything heavy stays in a bag. The cables between them are the weakest part of the whole prototype.</p>
+  <div class="goals"><h4>After this chapter you can</h4><ul>
+    <li>Give the power budget of the head unit.</li>
+    <li>List the parts with honest, labelled costs.</li>
+    <li>Say what v2 changes about power and mounting, with numbers.</li>
+  </ul></div>
+
+  <h3>Mechanism with real numbers</h3>
+  <ul>
+    <li>Head electronics: two HC-SR04 at about 15 mA each <span class="src e">datasheet</span> plus the Nano at about 20 mA <span class="src e">estimate</span>: about 50 mA at 5 V, 0.25 W <span class="src c">computed</span>. The webcam takes its own USB power.</li>
+    <li>The host dominates: a laptop running YOLO continuously draws tens of watts <span class="src e">estimate</span>; a Raspberry Pi 5 about 4.8 W idle and 11.6 W at full load in a third-party test <span class="src e">estimate</span>.</li>
+    <li>For a wearable host, a 10,000 mAh power bank is about 37 Wh nominal, about 31 Wh usable at 85% conversion, about 3.9 h at 8 W <span class="src c">computed</span> (the 85% is an estimate).</li>
+  </ul>
+
+  <div class="tw"><table>
+    <thead><tr><th>Part (reference design)</th><th>Role</th><th class="r">Cost</th></tr></thead>
+    <tbody>
+      <tr><td>Arduino Nano (or clone)</td><td>Sensor timing, button</td><td class="r">$5&ndash;25 <span class="src e">estimate</span></td></tr>
+      <tr><td>2&times; HC-SR04</td><td>Left and right distance</td><td class="r">$2&ndash;4 each <span class="src e">estimate</span></td></tr>
+      <tr><td>USB webcam</td><td>Images for YOLO</td><td class="r">$15&ndash;40 <span class="src e">estimate</span></td></tr>
+      <tr><td>Carrier PCB, 5 boards</td><td>Connectors, decoupling</td><td class="r">$5&ndash;30 <span class="src e">estimate</span></td></tr>
+      <tr><td>Button, capacitors, connectors</td><td>Input and supply stability</td><td class="r">under $5 <span class="src e">estimate</span></td></tr>
+      <tr><td>Stereo earphones (wired)</td><td>Audio out</td><td class="r">$10 <span class="src e">estimate</span></td></tr>
+      <tr><td>Host: laptop already owned, or a Raspberry Pi</td><td>Everything else</td><td class="r">$0 or tens of dollars <span class="src e">estimate</span></td></tr>
+    </tbody>
+  </table></div>
+  <p>Mounting (reference design): sensors on the front of the frame, angled about 15&deg; out; the webcam on the bridge; the PCB on a temple arm; two USB cables (sensors and camera) down the back to the host, or one cable through a small USB hub.</p>
+  <p>Drag <strong>Explode</strong> to lift the electronics off the frame, and turn the model to see it from behind. The <strong class="k-p1">blue fans</strong> are the two ultrasonic cones; the <strong class="k-p3">green pyramid</strong> is the camera's 70&deg; view:</p>
+  <div class="vfig" data-kind="iso" data-spec="iso_v1_headunit"></div>
+
+  <div class="tw"><table>
+    <thead><tr><th colspan="2">Decision card: power from the host over USB, electronics on the frame</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Why it was chosen</strong></td><td>No batteries to manage on the glasses, no charging circuit, no regulator to design: USB gives clean 5 V. Cheap parts from kits. Everything heavy stays in a bag.</td></tr>
+      <tr><td><strong>Where it falls short</strong></td><td>Cables catch and pull; two of them doubles the problem. Two large HC-SR04 modules and a webcam make the frame front-heavy. Battery life is the host's (a laptop is a few hours at best under load <span class="src e">estimate</span>). Nobody measured anything.</td></tr>
+      <tr><td><strong>What I'd do now</strong></td><td>A head unit under about 60 g (v2's target) with a tiny ToF sensor and a small MCU board; a Pi 5 and a power bank on the belt; a measured power budget with a USB power meter; and in v3 a head PCB with a USB hub so one cable carries everything.</td></tr>
+    </tbody>
+  </table></div>
+  <div class="box interview"><span class="label">Say it like this</span><p>"The head electronics took about 50 mA from the host's USB, a quarter of a watt; the host was the real power cost. In v2 the budget is a Pi 5 at roughly 5 to 12 watts from a 10,000 mAh bank, which works out to about 4 hours at 8 W, and I'll measure it with a USB meter rather than trust the estimate."</p></div>
+
+  <div class="checks"><h4>Check yourself</h4>
+    <details class="q"><summary>Why do the costs here carry "estimate" tags while v2's parts list in the design doc has links?</summary><div class="a"><p>Because nobody kept v1's receipts and part numbers. Use ranges and say they are typical, not what was paid.</p></div></details>
+    <details class="q"><summary>A judge yanks the camera cable during the demo. What does v1 do?</summary><div class="a"><p>OpenCV's read fails; unless the code handles it, the loop crashes or spins, and the ultrasonic warnings (in the same loop) stop too. v2 reconnects the camera automatically and keeps warning through the microcontroller regardless.</p></div></details>
+  </div>
+  <label class="done-row"><input type="checkbox" data-done="ch11"> I've studied this chapter</label>
+</section>

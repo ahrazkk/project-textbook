@@ -1,0 +1,370 @@
+{
+ "w": 760,
+ "h": 440,
+ "scale": 2.2,
+ "pad": 24,
+ "label": "Schematic of the reference v1 carrier board: an Arduino Nano with two HC-SR04 connectors, a button, an optional microphone module and decoupling capacitors.",
+ "title": {
+  "text": "4Sight v1 carrier board (reference design)",
+  "id": "4S-V1-PCB",
+  "rev": "A",
+  "date": "2026-12",
+  "sheet": "1/1"
+ },
+ "hint": "Hover or tap a wire, pin or power symbol to highlight its net.",
+ "nets": {
+  "5V": "5 V from the host's USB port; about 50 mA in total (computed)",
+  "GND": "common ground",
+  "TRIG_L": "D2 sends a 10 µs pulse to start a left ping",
+  "ECHO_L": "high for the round trip: 58 µs per cm",
+  "TRIG_R": "D4 sends a 10 µs pulse to start a right ping",
+  "ECHO_R": "high for the round trip of the right sensor",
+  "BTN": "pressed = LOW, thanks to the internal pull-up",
+  "MIC": "analog microphone into A0 (an option: confirm what v1 had)",
+  "USB": "USB serial and power, to the host"
+ },
+ "parts": [
+  {
+   "type": "ic",
+   "id": "U1",
+   "at": [
+    130,
+    30
+   ],
+   "size": [
+    60,
+    115
+   ],
+   "name": "Arduino Nano",
+   "value": "ATmega328P, 5 V",
+   "pins": [
+    {
+     "n": "D2",
+     "num": 5,
+     "side": "left",
+     "pos": 20,
+     "net": "TRIG_L"
+    },
+    {
+     "n": "D3",
+     "num": 6,
+     "side": "left",
+     "pos": 30,
+     "net": "ECHO_L"
+    },
+    {
+     "n": "D4",
+     "num": 7,
+     "side": "left",
+     "pos": 75,
+     "net": "TRIG_R"
+    },
+    {
+     "n": "D5",
+     "num": 8,
+     "side": "left",
+     "pos": 85,
+     "net": "ECHO_R"
+    },
+    {
+     "n": "D6",
+     "num": 9,
+     "side": "left",
+     "pos": 100,
+     "net": "BTN"
+    },
+    {
+     "n": "USB",
+     "side": "right",
+     "pos": 20,
+     "net": "USB"
+    },
+    {
+     "n": "A0",
+     "num": 19,
+     "side": "right",
+     "pos": 60,
+     "net": "MIC"
+    },
+    {
+     "n": "+5V",
+     "num": 27,
+     "side": "top",
+     "pos": 30,
+     "net": "5V"
+    },
+    {
+     "n": "GND",
+     "num": 29,
+     "side": "bottom",
+     "pos": 30,
+     "net": "GND"
+    }
+   ]
+  },
+  {
+   "type": "header",
+   "id": "J1",
+   "at": [
+    100,
+    40
+   ],
+   "pins": 4,
+   "side": "right",
+   "name": "HC-SR04 left",
+   "names": [
+    "VCC",
+    "TRIG",
+    "ECHO",
+    "GND"
+   ],
+   "nets": [
+    "5V",
+    "TRIG_L",
+    "ECHO_L",
+    "GND"
+   ]
+  },
+  {
+   "type": "header",
+   "id": "J2",
+   "at": [
+    100,
+    95
+   ],
+   "pins": 4,
+   "side": "right",
+   "name": "HC-SR04 right",
+   "names": [
+    "VCC",
+    "TRIG",
+    "ECHO",
+    "GND"
+   ],
+   "nets": [
+    "5V",
+    "TRIG_R",
+    "ECHO_R",
+    "GND"
+   ]
+  },
+  {
+   "type": "header",
+   "id": "J3",
+   "at": [
+    230,
+    80
+   ],
+   "pins": 3,
+   "side": "left",
+   "name": "Mic module (option)",
+   "names": [
+    "VCC",
+    "OUT",
+    "GND"
+   ],
+   "nets": [
+    "5V",
+    "MIC",
+    "GND"
+   ]
+  },
+  {
+   "type": "button",
+   "id": "SW1",
+   "at": [
+    100,
+    165
+   ],
+   "value": "describe"
+  },
+  {
+   "type": "cap",
+   "id": "C1",
+   "at": [
+    275,
+    130
+   ],
+   "value": "100 nF",
+   "nets": [
+    "5V",
+    "GND"
+   ]
+  },
+  {
+   "type": "pcap",
+   "id": "C2",
+   "at": [
+    310,
+    130
+   ],
+   "value": "47 µF",
+   "nets": [
+    "5V",
+    "GND"
+   ]
+  },
+  {
+   "type": "vcc",
+   "at": [
+    100,
+    40
+   ],
+   "net": "5V",
+   "text": "+5V"
+  },
+  {
+   "type": "gnd",
+   "at": [
+    100,
+    70
+   ],
+   "net": "GND"
+  },
+  {
+   "type": "vcc",
+   "at": [
+    112,
+    95
+   ],
+   "net": "5V",
+   "text": "+5V"
+  },
+  {
+   "type": "gnd",
+   "at": [
+    100,
+    125
+   ],
+   "net": "GND"
+  },
+  {
+   "type": "vcc",
+   "at": [
+    160,
+    20
+   ],
+   "net": "5V",
+   "text": "+5V"
+  },
+  {
+   "type": "gnd",
+   "at": [
+    160,
+    155
+   ],
+   "net": "GND"
+  },
+  {
+   "type": "gnd",
+   "at": [
+    80,
+    165
+   ],
+   "net": "GND"
+  },
+  {
+   "type": "vcc",
+   "at": [
+    275,
+    115
+   ],
+   "net": "5V",
+   "text": "+5V"
+  },
+  {
+   "type": "gnd",
+   "at": [
+    275,
+    145
+   ],
+   "net": "GND"
+  },
+  {
+   "type": "vcc",
+   "at": [
+    310,
+    115
+   ],
+   "net": "5V",
+   "text": "+5V"
+  },
+  {
+   "type": "gnd",
+   "at": [
+    310,
+    145
+   ],
+   "net": "GND"
+  },
+  {
+   "type": "vcc",
+   "at": [
+    230,
+    80
+   ],
+   "net": "5V",
+   "text": "+5V"
+  },
+  {
+   "type": "gnd",
+   "at": [
+    230,
+    100
+   ],
+   "net": "GND"
+  },
+  {
+   "type": "label",
+   "at": [
+    200,
+    50
+   ],
+   "text": "USB to host",
+   "net": "USB",
+   "dir": "right"
+  }
+ ],
+ "wires": [
+  {
+   "net": "TRIG_L",
+   "from": "J1.2",
+   "to": "U1.D2"
+  },
+  {
+   "net": "ECHO_L",
+   "from": "J1.3",
+   "to": "U1.D3"
+  },
+  {
+   "net": "TRIG_R",
+   "from": "J2.2",
+   "to": "U1.D4"
+  },
+  {
+   "net": "ECHO_R",
+   "from": "J2.3",
+   "to": "U1.D5"
+  },
+  {
+   "net": "BTN",
+   "from": "SW1.2",
+   "to": "U1.D6",
+   "mode": "vh"
+  },
+  {
+   "net": "MIC",
+   "from": "J3.2",
+   "to": "U1.A0"
+  },
+  {
+   "net": "5V",
+   "from": "J2.1",
+   "to": [
+    112,
+    95
+   ]
+  }
+ ],
+ "caption": "Reference design: the exact board, pin choices and who laid it out are confirm items. D2 and D3 are the Nano's interrupt pins, so echo timing can move to interrupts without rewiring."
+}

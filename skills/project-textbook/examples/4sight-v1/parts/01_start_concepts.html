@@ -1,0 +1,347 @@
+<section class="chapter cover" id="start">
+  <p class="eyebrow">4Sight v1 &middot; reference design &middot; December 2026</p>
+  <h1>4Sight v1: how the original glasses worked, and why they had to change</h1>
+  <p class="sub">A simple design for the first 4Sight that would work: an Arduino on the glasses times ultrasonic echoes, a host computer runs YOLOv8 on the camera and turns what it finds into directional sound. Every part comes with the reasons it was chosen, what goes wrong with it, and what you would do now (the v2 redesign).</p>
+  <div class="meta-row"><span>Arduino Nano (ATmega328P)</span><span>2&times; HC-SR04 ultrasonic</span><span>USB webcam</span><span>Host: Python, OpenCV, YOLOv8</span><span>Stereo earphones</span><span>ChatGPT API</span><span>Carrier PCB</span></div>
+
+  <h3>Start here: the whole project in five minutes</h3>
+  <p>Read this part first, and come back to it whenever you've forgotten what the book is for.</p>
+  <h4>1. The problem</h4>
+  <p>A white cane finds what is on the ground about a step ahead. It misses what is at chest and head height: a branch, an open cabinet door, a sign, a truck mirror. 4Sight is glasses that sense what is ahead at head height and tell the wearer <em>where</em> it is and <em>what</em> it is.</p>
+  <h4>2. What this book is (and is not)</h4>
+  <p>The original 4Sight (v1) was a student competition prototype. What survives is two resume bullets and a GitHub README with no code. So this book does not pretend to remember wiring that nobody wrote down. It builds the <strong>simplest v1 that matches what is known and would work</strong>, part by part, so you can explain how it worked, why each part was chosen, where it falls short, and what you would do now. Every statement is one of three kinds:</p>
+  <div class="tw"><table>
+    <thead><tr><th>Kind</th><th>Meaning</th><th>Example</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Known</strong></td><td>Written in the resume or the original README</td><td>"Arduino", "ultrasonic sensors", "YOLOv8", "custom PCB", "ChatGPT API"</td></tr>
+      <tr><td><strong>Reference design</strong></td><td>This book's choice: the simplest part or wiring that fits the known facts and works</td><td>An Arduino Nano, two HC-SR04 sensors, a text line over USB serial</td></tr>
+      <tr><td><strong>Confirm</strong></td><td>Only you (or your old teammates) can say</td><td>Which board, how many sensors, laptop or Raspberry Pi, what the microphone did</td></tr>
+    </tbody>
+  </table></div>
+  <p>Numbers carry a tag: <span class="src m">measured</span> (only measurements made on this laptop for v2; nothing of v1 was measured), <span class="src c">computed</span> (arithmetic you can redo), <span class="src e">datasheet</span> (a published part specification: check your part) and <span class="src e">estimate</span> (an educated guess).</p>
+  <h4>3. What it shows</h4>
+  <p>v1 works in theory, and it is a sensible first prototype: cheap parts, fast to build, using what a student team already knows. Built honestly, it also has four structural problems, and each one is a v2 decision:</p>
+  <ul>
+    <li><strong>One loop does everything.</strong> The warnings wait behind the camera, YOLO and the cloud call; if Python crashes, there are no warnings at all. v2 moves safety to its own microcontroller.</li>
+    <li><strong>Two ultrasonic cones give little direction.</strong> Each sensor reports one distance for a wide cone, about 8 times a second <span class="src c">computed</span>, and they can hear each other. v2 uses a 64-zone time-of-flight sensor and keeps ultrasonic only as a backup.</li>
+    <li><strong>Sound-only output fights the user's hearing.</strong> Blind pedestrians rely on traffic sounds. v2 uses vibration for urgent warnings and decides what is worth saying.</li>
+    <li><strong>A text line with no checks.</strong> Nothing notices a corrupted or missing reading, or a dead link. v2 frames every message with a checksum, a sequence number and a heartbeat.</li>
+  </ul>
+  <h4>4. How to use this book</h4>
+  <p>Part I takes v1 apart one component at a time. Each component chapter ends with a <strong>decision card</strong>: why it was chosen (several honest answers: cost, speed, what you knew), where it falls short, and what you would do now. Part II follows one obstacle through the whole system, then compares v1 and v2 side by side and shows "v1 rebuilt with what I know now". Part III drills the interview. Tick "I've studied this chapter" at the end of each chapter to fill the progress bar. Dotted-underlined <span class="term" tabindex="0" data-tip="Like this: a short definition appears when you hover or tap.">terms</span> show a definition on hover or tap.</p>
+  <div class="box interview"><span class="label">The one rule</span><p>Never present v2 as the original, and never invent details of the original. The honest story is strong: <em>"4Sight was an early student competition prototype. Looking back, I could see what was wrong with it, so I redesigned it properly and rebuilt the software. Here is the design, and why."</em> When you can't remember a detail: <em>"I don't want to guess at wiring I can't remember. What I can walk you through is how it worked and how I'd design it now."</em></p></div>
+</section>
+
+<!-- part: Part I &middot; How v1 worked, part by part -->
+
+<section class="chapter" id="ch1">
+  <p class="eyebrow">Chapter 1</p>
+  <h2>The big picture</h2>
+  <p class="lead">v1 is two computers with very different jobs, joined by a USB cable. A tiny microcontroller on the glasses times sound echoes. A full computer (a laptop or a Raspberry Pi) does everything that needs memory: the camera, the YOLOv8 detector, deciding what to say, and the sound in your ears.</p>
+  <div class="goals"><h4>After this chapter you can</h4><ul>
+    <li>Draw v1 from memory: every part and every wire.</li>
+    <li>Say which computer does which job, and why the split is forced by memory.</li>
+    <li>Say which parts are known, which are the reference design, and which you must confirm.</li>
+  </ul></div>
+
+  <h3>Intuition</h3>
+  <p>Think of a bat with eyes. The bat part (<strong class="k-p1">ultrasonic sensors</strong>) shouts and listens for the echo, so it knows <em>how far</em> something is but not <em>what</em> it is. The eyes (<strong class="k-p3">camera</strong> plus <span class="term" tabindex="0" data-tip="You Only Look Once: a neural network that finds objects in an image in one pass and returns a box, a class (person, chair...) and a confidence for each.">YOLO</span>) know <em>what</em> and roughly <em>where</em>, but not how far. A voice in your ear (<strong class="k-p4">stereo earphones</strong>) says it from the right direction. The project is the glue between these three.</p>
+
+  <div class="vfig" data-kind="flow" data-spec="flow_v1_system"></div>
+
+  <div class="widget" id="w-system">
+    <span class="label">Explore</span>
+    <p class="title">Click any part: what it does, how it connects, why it was chosen, and what replaced it in v2</p>
+    <p class="note" style="margin-top:0">The same parts and links as the diagram above. Highlighted lines are the connections of the part you picked.</p>
+    <div class="viz" id="sys-viz"></div>
+    <div class="trace" id="sys-info" aria-live="polite"></div>
+  </div>
+
+  <div class="tw"><table>
+    <thead><tr><th>Part</th><th>Job</th><th>Status</th></tr></thead>
+    <tbody>
+      <tr><td>Arduino microcontroller</td><td>Fire the sensors, time the echoes, send distances</td><td><strong>Known</strong> ("Arduino"); the Nano is the reference choice; the exact board is <strong>confirm</strong></td></tr>
+      <tr><td>Ultrasonic sensors</td><td>How far is the nearest thing ahead-left and ahead-right</td><td><strong>Known</strong>; HC-SR04 and "two, angled" are reference; model and count are <strong>confirm</strong></td></tr>
+      <tr><td>Camera</td><td>Pictures for YOLO</td><td><strong>Known</strong> ("camera module"); that it plugged into the host, not the Arduino, is <strong>confirm</strong> (Chapter 2 says why it must have)</td></tr>
+      <tr><td>Host computer</td><td>Run Python, OpenCV, YOLOv8, fusion, audio</td><td>Python, OpenCV, YOLOv8 are <strong>known</strong>; laptop or Raspberry Pi is <strong>confirm</strong></td></tr>
+      <tr><td>Custom PCB</td><td>Hold the Arduino and the connectors</td><td><strong>Known</strong> ("custom PCB"); a carrier board is the reference design; who designed it, in what tool, is <strong>confirm</strong></td></tr>
+      <tr><td>Microphone</td><td>Voice requests for a scene description</td><td><strong>Known</strong> it existed; what it did is <strong>confirm</strong> (Chapter 10 gives both options)</td></tr>
+      <tr><td>Directional audio</td><td>Say where things are</td><td><strong>Known</strong> ("3D spatial audio"); stereo panning is the reference design</td></tr>
+      <tr><td>ChatGPT API</td><td>Describe the scene in a sentence</td><td><strong>Known</strong></td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>The code</h3>
+  <p>No v1 code survives. The snippets in this book are <strong>reference code written for this book</strong>: short, runnable in principle, and named by the file they would live in. Here is the whole host program in five lines of intent:</p>
+  <p class="codefile"><code>host/main.py</code> &middot; <code>main()</code>, reference code</p>
+<pre><code class="language-python">def main():
+    link = SerialReader("COM5", 115200).start()   # thread: keeps the latest distances
+    cam = cv2.VideoCapture(0)                      # the USB webcam
+    model = YOLO("yolov8n.pt")                     # COCO-pretrained detector
+    while True:
+        ok, frame = cam.read()
+        dets = detect(model, frame)                # boxes, classes, bearings
+        cues = fuse(dets, link.latest())           # what + where + how far
+        speak_and_beep(cues)                       # stereo audio
+</code></pre>
+
+  <div class="box why"><span class="label">Why two computers</span><p>Not a style choice: memory forces it. A camera frame is hundreds of times bigger than the Arduino's whole memory (Chapter 2), and timing an echo to the microsecond is exactly what a small microcontroller is good at. So the split is "precise timing on the glasses, heavy thinking on the host".</p></div>
+  <div class="box mistake"><span class="label">Common mistake</span><p>"The Arduino ran the AI." It can't, and an embedded interviewer will know that within seconds. Say it the right way round: the Arduino read the ultrasonic sensors; YOLO ran on the host.</p></div>
+  <div class="box interview"><span class="label">Say it like this</span><p>"v1 had two halves. An Arduino on the glasses fired two ultrasonic sensors and sent distances over USB serial. A host computer ran YOLOv8 on a webcam, matched each detection to the distance on its side, and played stereo audio so the sound came from the object's direction. The main lesson was that everything, including the warnings, ran in one Python loop on the host."</p></div>
+
+  <div class="checks"><h4>Check yourself</h4>
+    <details class="q"><summary>What happens in v1 if the USB cable to the Arduino comes loose?</summary><div class="a"><p>The host stops getting distances. In the reference design nothing notices: the last reading stays "latest" unless you add an age check. There is no heartbeat and nothing on the glasses can warn by itself. v2 fixes both: the microcontroller keeps warning on its own, and both sides watch for a heartbeat.</p></div></details>
+    <details class="q"><summary>Why is the ChatGPT box drawn differently from the rest?</summary><div class="a"><p>It is the only part that leaves the device: it needs the internet, costs money per call, takes seconds, and sends data off the device (privacy). Everything else runs locally.</p></div></details>
+    <details class="q"><summary>Which three facts about v1 must you never state as fact without confirming?</summary><div class="a"><p>Any of the "confirm" rows: the exact Arduino board, the number and model of sensors, whether the host was a laptop or a Pi, what the microphone did, and who designed the PCB. Say "the reference design uses&hellip;" or "I'd have to check".</p></div></details>
+  </div>
+  <label class="done-row"><input type="checkbox" data-done="ch1"> I've studied this chapter</label>
+</section>
+
+<section class="chapter" id="ch2">
+  <p class="eyebrow">Chapter 2</p>
+  <h2>Why the Arduino can't see</h2>
+  <p class="lead">An Arduino Uno or Nano has 2 KB of working memory. One small colour camera frame is 921,600 bytes, 450 times more. So the camera and YOLO had to run on a bigger computer, and the Arduino did the one thing it is better at than a laptop: timing pins to the microsecond.</p>
+  <div class="goals"><h4>After this chapter you can</h4><ul>
+    <li>Do the memory sum for any frame size in your head.</li>
+    <li>Explain the difference between <span class="term" tabindex="0" data-tip="Static RAM: the microcontroller's working memory. Variables live here. Lost at power-off.">SRAM</span> and <span class="term" tabindex="0" data-tip="Non-volatile memory that holds the program. On the ATmega328P, 32 KB, of which about 0.5 KB is the bootloader.">flash</span>, and why both rule out YOLO.</li>
+    <li>Answer "where did YOLO run?" honestly and with numbers.</li>
+  </ul></div>
+
+  <h3>Intuition</h3>
+  <p>A microcontroller is a calculator with a stopwatch and some switches. It is brilliant at "raise this pin for 10 microseconds, then measure how long that other pin stays high". It is useless at "hold this photograph and think about it", because it has nowhere to put the photograph.</p>
+
+  <h3>Mechanism with real numbers</h3>
+  <div class="tw"><table>
+    <thead><tr><th>Thing</th><th class="r">Size</th><th>Compared with the ATmega328P</th></tr></thead>
+    <tbody>
+      <tr><td>ATmega328P working memory (SRAM)</td><td class="r">2,048 B <span class="src e">datasheet</span></td><td>&mdash;</td></tr>
+      <tr><td>ATmega328P program memory (flash)</td><td class="r">32,768 B <span class="src e">datasheet</span></td><td>&mdash;</td></tr>
+      <tr><td>One 640&times;480 colour frame (3 bytes a pixel)</td><td class="r">921,600 B <span class="src c">computed</span></td><td><strong>450&times;</strong> the SRAM <span class="src c">computed</span></td></tr>
+      <tr><td>Even a 160&times;120 grey frame</td><td class="r">19,200 B <span class="src c">computed</span></td><td>9.4&times; the SRAM <span class="src c">computed</span></td></tr>
+      <tr><td>YOLOv8n weights: 3.2 million parameters &times; 4 bytes</td><td class="r">~12.8 MB <span class="src c">computed</span></td><td>~390&times; the flash <span class="src c">computed</span></td></tr>
+      <tr><td>v2's ToF sensor firmware, uploaded at every boot</td><td class="r">~84 KB <span class="src e">datasheet</span></td><td>2.6&times; the flash: even the v2 sensor won't fit <span class="src c">computed</span></td></tr>
+    </tbody>
+  </table></div>
+  <p>The ATmega328P runs at 16 MHz <span class="src e">datasheet</span>, with no floating-point unit. Even if a model fitted, a single YOLO pass needs billions of multiply-adds; at a few million simple operations a second it would take far longer than any warning could wait <span class="src e">estimate</span>.</p>
+
+  <div class="widget" id="w-ram">
+    <span class="label">Try it</span>
+    <p class="title">Would this frame fit in an Arduino?</p>
+    <p class="note" style="margin-top:0">Same sum as the table: bytes = width &times; height &times; bytes per pixel, compared with 2,048 bytes of SRAM.</p>
+    <div class="controls">
+      <label for="ram-w">Width <input id="ram-w" type="number" min="8" max="1920" value="640" style="width:5.5em"></label>
+      <label for="ram-h">Height <input id="ram-h" type="number" min="8" max="1080" value="480" style="width:5.5em"></label>
+      <label for="ram-c">Pixel <select id="ram-c"><option value="3">colour (3 B)</option><option value="1">grey (1 B)</option></select></label>
+    </div>
+    <div class="stats" id="ram-stats"></div>
+  </div>
+
+  <h3>The code</h3>
+  <p>What the Arduino <em>can</em> do in a few lines is time a pin. This is the whole reason it is on the glasses:</p>
+  <p class="codefile"><code>arduino/4sight_v1.ino</code> &middot; the timing core, reference code</p>
+<pre><code class="language-cpp">digitalWrite(TRIG, HIGH);                  // start a ping
+delayMicroseconds(10);                     // the sensor wants a 10 µs pulse
+digitalWrite(TRIG, LOW);
+unsigned long us = pulseIn(ECHO, HIGH, 25000UL);  // how long ECHO stays high, in µs
+</code></pre>
+
+  <div class="tw"><table>
+    <thead><tr><th colspan="2">Decision card: an Arduino on the glasses</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Why it was chosen</strong></td><td>Cheap and everywhere (a Nano clone costs a few dollars <span class="src e">estimate</span>). The team already knew the Arduino IDE. Huge library of examples, including HC-SR04 sketches. 5 V logic matches the 5 V HC-SR04 directly, no level shifting. Plugs into USB and appears as a serial port: zero setup. Fast to prototype for a competition deadline.</td></tr>
+      <tr><td><strong>Where it falls short</strong></td><td>2 KB SRAM and 32 KB flash: no camera, no model, not even a modern ToF sensor's firmware. No hardware watchdog in common use in Arduino sketches, no real-time OS, and <code>pulseIn</code> blocks the whole loop. It only forwards numbers; it never decides anything, so a host crash means no warnings.</td></tr>
+      <tr><td><strong>What I'd do now</strong></td><td>Keep a microcontroller on the glasses, but give it a real job: v2 uses an RP2350 (Raspberry Pi Pico 2: 520 KB SRAM <span class="src e">datasheet</span>, C SDK, hardware watchdog) that runs the <em>safety loop</em> itself: it reads an 8&times;8 ToF sensor and drives vibration motors even when the host is dead.</td></tr>
+    </tbody>
+  </table></div>
+
+  <div class="box mistake"><span class="label">Common mistake</span><p>"It was edge AI on the device." The README said "on-device edge AI", but YOLO ran on the host and the description was a cloud call. The honest version: "detection ran locally on the host, not in the cloud; the scene description was a cloud API call."</p></div>
+  <div class="box interview"><span class="label">Say it like this</span><p>"YOLO couldn't run on the Arduino: a 640&times;480 frame is 921,600 bytes against 2 KB of SRAM, 450 times too big. The Arduino's job was the ultrasonic timing; the camera and YOLO were on the host. In v2 I kept a microcontroller on the glasses but made it own the safety loop."</p></div>
+
+  <div class="checks"><h4>Check yourself</h4>
+    <details class="q"><summary>Why is "but you could use a smaller image" not a rescue?</summary><div class="a"><p>Even a 160&times;120 grey image (19,200 B) is 9.4&times; the SRAM, and the model weights (~12.8 MB for YOLOv8n) are ~390&times; the flash. Memory for the image and for the model both fail by orders of magnitude.</p></div></details>
+    <details class="q"><summary>If the Arduino is so limited, why not drop it and wire the sensors to the host?</summary><div class="a"><p>A laptop has no GPIO pins, and a Linux computer's pins (Raspberry Pi) are not good at microsecond timing because the operating system can pause your program at any moment. A microcontroller times the echo precisely and hands over a clean number. (A Pi can do it with care, but the microcontroller is simpler and more reliable.)</p></div></details>
+  </div>
+  <label class="done-row"><input type="checkbox" data-done="ch2"> I've studied this chapter</label>
+</section>
+
+<section class="chapter" id="ch3">
+  <p class="eyebrow">Chapter 3</p>
+  <h2>Ultrasonic ranging: distance from an echo</h2>
+  <p class="lead">An ultrasonic sensor shouts a 40 kHz chirp and times the echo. Sound travels about 343 m/s, so a 2 m wall answers in 11.6 ms. The physics is simple; the problems are the wide cone, temperature, soft surfaces, and two sensors hearing each other.</p>
+  <div class="goals"><h4>After this chapter you can</h4><ul>
+    <li>Turn an echo time into a distance and back, including the temperature correction.</li>
+    <li>Explain why two sensors must take turns, and what that costs in update rate.</li>
+    <li>List what an ultrasonic sensor misses, and the one thing it does better than light.</li>
+  </ul></div>
+
+  <h3>Intuition</h3>
+  <p>Shout in a canyon and count until the echo. Twice the distance divided by the speed of sound is the time. The <span class="term" tabindex="0" data-tip="A cheap, very common 5 V ultrasonic ranging module with two transducers (one sends, one listens) and two pins: TRIG starts a ping, ECHO stays high for the round-trip time.">HC-SR04</span> does exactly this, with a speaker-like <span class="term" tabindex="0" data-tip="A part that turns electrical signals into sound (or motion) and back. The HC-SR04 has two 40 kHz ultrasonic transducers.">transducer</span> at a pitch you can't hear.</p>
+
+  <div class="vfig" data-kind="wave" data-spec="wave_v1_loop"></div>
+
+  <h3>Mechanism with real numbers</h3>
+  <p>Speed of sound: <strong>c = 331.3 + 0.606&middot;T</strong> m/s, with T in &deg;C. That is 343.4 m/s at 20 &deg;C and 325.2 m/s at &minus;10 &deg;C <span class="src c">computed</span>. Distance d = c&middot;t/2.</p>
+  <div class="tw"><table>
+    <thead><tr><th>Quantity</th><th class="r">Value</th></tr></thead>
+    <tbody>
+      <tr><td>Round trip per centimetre at 20 &deg;C (the "divide by 58" rule)</td><td class="r">58.2 µs <span class="src c">computed</span></td></tr>
+      <tr><td>Echo time at 1 m / 2 m / 4 m (20 &deg;C)</td><td class="r">5.8 / 11.6 / 23.3 ms <span class="src c">computed</span></td></tr>
+      <tr><td>HC-SR04 range, beam angle, supply, current</td><td class="r">2&ndash;400 cm, ~15&deg;, 5 V, 15 mA <span class="src e">datasheet</span></td></tr>
+      <tr><td>Suggested time between pings</td><td class="r">&ge; 60 ms <span class="src e">datasheet</span></td></tr>
+      <tr><td>Reading at &minus;10 &deg;C with the &divide;58 rule, target really 2.00 m</td><td class="r">2.12 m, 6% too far <span class="src c">computed</span></td></tr>
+      <tr><td>Two sensors taking turns, 60 ms per ping</td><td class="r">each one every 120 ms = 8.3 Hz <span class="src c">computed</span></td></tr>
+      <tr><td>Walking at 1.4 m/s, movement between two readings of one sensor</td><td class="r">17 cm <span class="src c">computed</span></td></tr>
+    </tbody>
+  </table></div>
+
+  <div class="predict" data-answer="b">
+    <span class="label">Predict first</span>
+    <p>A person in a thick winter coat stands 1 m in front of the <strong class="k-p1">ultrasonic sensor</strong>. What does it most likely report?</p>
+    <div class="opts"><button data-k="a">About 100 cm</button><button data-k="b">No echo (-1), or the wall behind</button><button data-k="c">Something shorter than 1 m</button></div>
+    <div class="reveal" hidden><p>Soft fabric absorbs much of the 40 kHz chirp, so the echo is too weak to trigger the receiver: the sensor times out, or hears the wall behind. That is why v1 needed the <strong class="k-p3">camera</strong> too. Read on for the full list.</p></div>
+  </div>
+
+  <h3>What it misses, and what it does well</h3>
+  <ul>
+    <li><strong>The cone.</strong> One number for everything inside a wide beam. A wall to the side and a person ahead look the same: "something at 1.2 m".</li>
+    <li><strong>Soft and angled surfaces.</strong> Clothing and curtains absorb sound; a slanted surface reflects the chirp away, so it never comes back.</li>
+    <li><strong><span class="term" tabindex="0" data-tip="When one sensor hears another sensor's chirp (or its echo) and reports a false, usually too-short, distance.">Cross-talk</span>.</strong> Two sensors at the same 40 kHz hear each other. Fix: take turns and wait for echoes to die out.</li>
+    <li><strong>Temperature.</strong> About 6% off in a Canadian winter if uncompensated <span class="src c">computed</span>.</li>
+    <li><strong>Its strengths.</strong> Sound ignores sunlight and darkness, and it bounces off glass doors, which light passes straight through. That is why v2 keeps one ultrasonic sensor as a backup.</li>
+  </ul>
+
+  <div class="widget" id="w-ping">
+    <span class="label">Try it</span>
+    <p class="title">Ping simulator: what each sensor reports, seen from above</p>
+    <p class="note" style="margin-top:0">Mirrors <code>readCm()</code>: each sensor reports the nearest echo inside its cone, &minus;1 if nothing comes back within 25 ms. The cross-talk and soft-coat effects are illustrative (real sensors vary). Switch on the v2 view to see the same scene through an 8&times;8 time-of-flight sensor (8 columns of 5.625&deg; across 45&deg;).</p>
+    <div class="controls">
+      <label for="pg-b">Person bearing <input id="pg-b" type="range" min="-40" max="40" step="1" value="-20"></label>
+      <label for="pg-d">Person distance <input id="pg-d" type="range" min="0.2" max="4.8" step="0.05" value="1.8"></label>
+      <label for="pg-w">Wall ahead <input id="pg-w" type="range" min="0.5" max="6" step="0.1" value="4.5"></label>
+    </div>
+    <div class="controls">
+      <label><input id="pg-coat" type="checkbox"> Soft coat (absorbs the chirp)</label>
+      <label><input id="pg-both" type="checkbox"> Fire both at once</label>
+      <label><input id="pg-tof" type="checkbox"> Show v2's 8&times;8 ToF view</label>
+    </div>
+    <div class="viz" id="pg-viz"></div>
+    <div class="stats" id="pg-stats"></div>
+  </div>
+
+  <div class="widget" id="w-echo">
+    <span class="label">Try it</span>
+    <p class="title">Echo time, and what the &divide;58 rule reports</p>
+    <p class="note" style="margin-top:0">Same formulas as the chapter and as <code>readCm()</code> in Chapter 4: true echo = 2d / c(T); reported cm = echo µs / 58; nothing back after the 25 ms timeout.</p>
+    <div class="controls">
+      <label for="echo-d">Distance <input id="echo-d" type="range" min="0.05" max="4.8" step="0.05" value="2"></label>
+      <label for="echo-t">Air temperature <input id="echo-t" type="range" min="-20" max="40" step="1" value="20"></label>
+    </div>
+    <div class="stats" id="echo-stats"></div>
+  </div>
+
+  <h3>The code</h3>
+  <p class="codefile"><code>arduino/4sight_v1.ino</code> &middot; <code>readCm()</code>, reference code</p>
+<pre><code class="language-cpp">long readCm(int trig, int echo) {
+  digitalWrite(trig, LOW);  delayMicroseconds(2);
+  digitalWrite(trig, HIGH); delayMicroseconds(10);   // 10 µs start pulse
+  digitalWrite(trig, LOW);
+  unsigned long us = pulseIn(echo, HIGH, 25000UL);   // give up after 25 ms (~4.3 m)
+  return us ? (long)(us / 58) : -1;                 // -1 = no echo, NOT "clear"
+}
+</code></pre>
+
+  <div class="tw"><table>
+    <thead><tr><th colspan="2">Decision card: HC-SR04 ultrasonic sensors</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Why they were chosen</strong></td><td>About two dollars each <span class="src e">estimate</span>, in every starter kit, a dozen tutorials, 5 V like the Arduino, four wires. They work in the dark and in sunlight, and they see glass. The "obvious first sensor" for obstacle detection.</td></tr>
+      <tr><td><strong>Where they fall short</strong></td><td>One distance per wide cone, so almost no direction. About 8 updates a second each with two sensors <span class="src c">computed</span>. Cross-talk if fired together. Misses soft or slanted surfaces. Temperature-dependent. Bulky (two big "eyes") on a glasses frame.</td></tr>
+      <tr><td><strong>What I'd do now</strong></td><td>Primary sensor: an 8&times;8 multizone time-of-flight sensor (VL53L5CX): 64 distances over a 45&deg; cone, so direction comes free, at up to 15 Hz <span class="src e">datasheet</span>, tiny, on I&sup2;C. Its weakness is sunlight (typical range drops from about 3.5 m in the dark to about 1.1 m at 5 klux <span class="src e">datasheet</span>), so keep <strong>one</strong> ultrasonic sensor as a backup: sensor diversity.</td></tr>
+    </tbody>
+  </table></div>
+
+  <div class="box mistake"><span class="label">Common mistake</span><p>"The ECHO pin outputs the distance." It outputs a <em>pulse</em> whose width is the round-trip time. You turn time into distance, which is why temperature matters and why "no echo" must be handled: it means "nothing came back", which is not the same as "nothing there".</p></div>
+  <div class="box number"><span class="label">The number</span><p><strong>8.3 Hz</strong> per sensor with two sensors taking turns at 60 ms <span class="src c">computed</span>. At walking pace that is 17 cm of travel between readings <span class="src c">computed</span>: fine for walls, slow for a door swinging at you.</p></div>
+  <div class="box interview"><span class="label">Say it like this</span><p>"The HC-SR04 times an echo: d = c&middot;t/2, about 58 µs per centimetre. Two sensors have to take turns or they hear each other, so each updates about 8 times a second. Sound is great in sunlight and on glass, but one number per wide cone gives almost no direction. That's why v2 moved to an 8&times;8 time-of-flight sensor and kept ultrasonic as a backup."</p></div>
+
+  <div class="checks"><h4>Check yourself</h4>
+    <details class="q"><summary>Both sensors fire at once and the left one reports 30 cm when nothing is near. What happened?</summary><div class="a"><p>Cross-talk: the left sensor heard the right one's chirp almost immediately and stopped its timer early. Fire them in turn with a gap of about 60 ms so echoes die out, or use sensors at different frequencies.</p></div></details>
+    <details class="q"><summary>Why does a heavy winter coat make the person "disappear"?</summary><div class="a"><p>Soft fabric absorbs much of the 40 kHz sound, so the echo is too weak to trigger the receiver; the sensor times out and reports nothing, or it reports the wall behind. The camera still sees the person: this is why v1 combined both.</p></div></details>
+    <details class="q"><summary>Why is ultrasonic still in the v2 design at all?</summary><div class="a"><p>Its failure modes are the opposite of the light-based ToF sensor's: sound ignores sunlight and reflects off glass doors. Two sensors that fail differently are safer than one good sensor.</p></div></details>
+  </div>
+  <label class="done-row"><input type="checkbox" data-done="ch3"> I've studied this chapter</label>
+</section>
+
+<section class="chapter" id="ch4">
+  <p class="eyebrow">Chapter 4</p>
+  <h2>The Arduino program: a super-loop that pings and reports</h2>
+  <p class="lead">The Arduino runs one loop forever: ping left, wait, ping right, wait, read the button, print one text line. It is about 30 lines, it is easy to debug in the Serial Monitor, and it blocks while it waits for each echo.</p>
+  <div class="goals"><h4>After this chapter you can</h4><ul>
+    <li>Walk through the sketch line by line and give its timing.</li>
+    <li>Explain what <span class="term" tabindex="0" data-tip="Arduino function that waits for a pin to go HIGH, then measures how long it stays HIGH, in microseconds. It blocks the program while it waits; the timeout argument limits that.">pulseIn</span> blocking costs, and the interrupt-based alternative.</li>
+    <li>Say why the line format "D,left,right,button" was a reasonable first choice.</li>
+  </ul></div>
+
+  <h3>Intuition</h3>
+  <p>A <span class="term" tabindex="0" data-tip="The simplest embedded program shape: setup once, then one endless loop that does every job in turn. No operating system, no threads.">super-loop</span> is a to-do list that repeats: do A, then B, then C, forever. It is the default Arduino shape (<code>setup()</code> then <code>loop()</code>). It is perfect when every job is short and predictable, and fragile when one job can stall.</p>
+
+  <h3>Mechanism with real numbers</h3>
+  <ul>
+    <li>Each <code>readCm()</code> waits at most 25 ms for the echo (about 4.3 m of range) <span class="src c">computed</span>, then the loop waits 35 ms, so each ping slot is at most 60 ms: the datasheet's suggested cycle.</li>
+    <li>Two slots per loop: each sensor is read every 120 ms, 8.3 times a second <span class="src c">computed</span>.</li>
+    <li>One line such as <code>D,123,87,0</code> plus a newline is 11 bytes, about 1 ms on a 115,200-<span class="term" tabindex="0" data-tip="Symbols per second on a serial line. With 8N1 framing each byte costs 10 bits, so 115,200 baud carries 11,520 bytes per second.">baud</span> link <span class="src c">computed</span> (Chapter 6).</li>
+  </ul>
+
+  <div class="widget" id="w-loop">
+    <span class="label">Try it</span>
+    <p class="title">The loop on a timeline: where the Arduino's time goes</p>
+    <p class="note" style="margin-top:0">Mirrors <code>loop()</code>: each echo wait lasts the round trip (58 µs per cm) or the 25 ms timeout, then <code>delay(35)</code>. Tick "forgot the timeout" to see <code>pulseIn</code>'s default one-second wait when an echo never comes back.</p>
+    <div class="controls">
+      <label for="lp-l">Left distance <input id="lp-l" type="range" min="0.1" max="5" step="0.05" value="1.2"></label>
+      <label for="lp-r">Right distance <input id="lp-r" type="range" min="0.1" max="5" step="0.05" value="3.0"></label>
+      <label><input id="lp-noto" type="checkbox"> Forgot the timeout</label>
+    </div>
+    <div class="viz" id="lp-viz"></div>
+    <div class="stats" id="lp-stats"></div>
+  </div>
+
+  <h3>The code</h3>
+  <p class="codefile"><code>arduino/4sight_v1.ino</code> &middot; <code>setup()</code> and <code>loop()</code>, reference code</p>
+<pre><code class="language-cpp">const int TRIG_L = 2, ECHO_L = 3, TRIG_R = 4, ECHO_R = 5, BUTTON = 6;
+
+void setup() {
+  Serial.begin(115200);                  // USB serial to the host
+  pinMode(TRIG_L, OUTPUT); pinMode(ECHO_L, INPUT);
+  pinMode(TRIG_R, OUTPUT); pinMode(ECHO_R, INPUT);
+  pinMode(BUTTON, INPUT_PULLUP);         // pressed = LOW, no external resistor
+}
+
+void loop() {
+  long left = readCm(TRIG_L, ECHO_L);  delay(35);   // let echoes die out
+  long right = readCm(TRIG_R, ECHO_R); delay(35);   // before the next ping
+  int pressed = digitalRead(BUTTON) == LOW;
+  Serial.print("D,"); Serial.print(left); Serial.print(',');
+  Serial.print(right); Serial.print(','); Serial.println(pressed);
+}
+</code></pre>
+  <p>Line by line: the pin constants match the PCB (Chapter 5); <code>INPUT_PULLUP</code> uses the chip's internal <span class="term" tabindex="0" data-tip="A resistor that holds a pin HIGH when nothing drives it. A button then pulls the pin to ground (LOW) when pressed.">pull-up</span>, so the button needs only two wires; the two <code>delay(35)</code> calls are the cross-talk fix; the line is plain text so you can read it in the Arduino Serial Monitor while debugging.</p>
+
+  <div class="box mistake"><span class="label">Common mistake</span><p>Calling <code>pulseIn(echo, HIGH)</code> with no timeout. Its default timeout is one second <span class="src e">datasheet</span> (Arduino reference), so a missing echo freezes the whole loop for a second and the button stops responding. Always pass a timeout that matches your maximum range.</p></div>
+  <div class="box why"><span class="label">Why blocking is acceptable here, and when it isn't</span><p>With two sensors and nothing else to do, blocking for 25 ms is harmless: the loop has no other deadline. The moment the Arduino has a second job with a deadline (driving a vibration motor, answering a heartbeat), blocking becomes a bug. The fix is <span class="term" tabindex="0" data-tip="A hardware signal that pauses the main program, runs a short handler, and returns. On the ATmega328P, pins D2 and D3 have external interrupts (INT0 and INT1).">interrupts</span>: on the Nano, D2 and D3 can interrupt on a pin change, so the echo start and end are timestamped by hardware while the loop keeps running. v2's firmware is non-blocking by design: an interrupt says a ToF frame is ready, and a state machine does the rest.</p></div>
+
+  <div class="tw"><table>
+    <thead><tr><th colspan="2">Decision card: a blocking super-loop printing text</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Why it was chosen</strong></td><td>It is what every Arduino example does, so it was working in an afternoon. Text lines can be read by eye in the Serial Monitor and parsed in Python with one <code>split(",")</code>. Nothing else needed doing on the Arduino, so blocking cost nothing.</td></tr>
+      <tr><td><strong>Where it falls short</strong></td><td>Blocking makes adding any time-critical job risky. Text has no checksum or sequence number, so a corrupted or dropped line goes unnoticed. The Arduino never acts on its own readings: if the host dies, nobody is warned.</td></tr>
+      <tr><td><strong>What I'd do now</strong></td><td>Interrupt-driven echo timing, a local "reflex" (vibrate when anything is closer than about 1 m even if the host is gone), binary frames with a CRC and a sequence number, and a heartbeat. That is v2's firmware: C on an RP2350 with a hardware watchdog and a standalone mode.</td></tr>
+    </tbody>
+  </table></div>
+  <div class="box interview"><span class="label">Say it like this</span><p>"The Arduino ran a super-loop: ping left, wait 35 ms, ping right, wait, read the button, print 'D,left,right,button'. Each sensor updated about 8 times a second. It used blocking <code>pulseIn</code> with a 25 ms timeout, which was fine because the Arduino had no other job. Today I'd use interrupts and give the microcontroller a safety reflex of its own."</p></div>
+
+  <div class="checks"><h4>Check yourself</h4>
+    <details class="q"><summary>What is the worst-case time between two readings of the left sensor, and where does each part come from?</summary><div class="a"><p>120 ms: up to 25 ms waiting for the left echo + 35 ms gap + up to 25 ms for the right echo + 35 ms gap, then the left pings again. The printing adds about 1 ms.</p></div></details>
+    <details class="q"><summary>Why does the sketch print -1 instead of 0 or 400 when there is no echo?</summary><div class="a"><p>"No echo" is unknown, not "far" and not "touching". The host must treat it as unknown. Reporting 400 (the maximum) would turn a missed echo into "clear", which is exactly the dangerous mistake.</p></div></details>
+    <details class="q"><summary>You add a vibration motor that must pulse every 100 ms. What breaks?</summary><div class="a"><p>The loop can be stuck inside <code>pulseIn</code> for up to 25 ms per sensor plus the delays, so the 100 ms pulses jitter or slip. Move the echo timing to interrupts (or a timer) so the loop never blocks.</p></div></details>
+  </div>
+  <label class="done-row"><input type="checkbox" data-done="ch4"> I've studied this chapter</label>
+</section>

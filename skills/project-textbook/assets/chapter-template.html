@@ -1,0 +1,279 @@
+<!-- Patterns to copy into chapters.html. Class names come from style.css; do not invent new ones. -->
+
+<!-- ============ Cover: chapter 0 ============ -->
+<section class="chapter cover" id="start">
+  <p class="eyebrow">Project &middot; stage &middot; Month Year</p>
+  <h1>Project</h1>
+  <p class="sub">One plain sentence: what it is and what it proves.</p>
+  <div class="meta-row"><span>Real stack item</span><span>Real stack item</span><span>One headline number</span></div>
+
+  <h3>Start here: the whole project in five minutes</h3>
+  <p>Read this part first, and come back to it whenever you've forgotten what the project is for.</p>
+  <h4>1. The problem</h4>
+  <p>...</p>
+  <h4>2. What was built</h4>
+  <p>...</p>
+  <h4>3. What it showed</h4>
+  <p>...</p>
+  <h4>4. How to use this book</h4>
+  <p>Tick "I've studied this chapter" at the end of each chapter to fill the progress bar. Dotted-underlined <span class="term" tabindex="0" data-tip="Like this: a short definition appears when you hover or tap.">terms</span> show a definition on hover or tap.</p>
+</section>
+
+<!-- part: Part I &middot; Name of the part -->
+
+<!-- ============ A concept chapter ============ -->
+<section class="chapter" id="ch1">
+  <p class="eyebrow">Chapter 1</p>
+  <h2>The big picture</h2>
+  <p class="lead">Two or three sentences that say the whole idea.</p>
+  <div class="tldr"><ul>
+    <li>The whole chapter in 3-5 plain bullets: what it is, why it matters, the one number to remember.</li>
+  </ul></div>
+  <div class="goals"><h4>After this chapter you can</h4><ul>
+    <li>Do one thing.</li>
+    <li>Do another.</li>
+  </ul></div>
+
+  <div class="analogy"><span class="label">Think of it like</span><p>An everyday comparison (a site trailer, a lock box, a mailroom) that makes the idea click before the mechanism. Say where the comparison stops working.</p></div>
+
+  <h3>Intuition</h3>
+  <p>Plain words first. A measured figure looks like <strong>41 tests</strong> <span class="src m">measured</span>, a derived one <span class="src c">computed</span>, a guess <span class="src e">estimate</span>.</p>
+
+  <div class="tw"><table>
+    <thead><tr><th>Column</th><th>Column</th></tr></thead>
+    <tbody><tr><td>Cell</td><td class="r">12.5</td></tr></tbody>
+  </table></div>
+
+  <figure>
+    <div class="canvas">
+    <svg viewBox="0 0 960 200" role="img" aria-label="What the diagram shows, in words.">
+      <defs><marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker></defs>
+      <rect x="20" y="40" width="200" height="70" rx="4" class="bx"/>
+      <text x="120" y="70" text-anchor="middle" class="t-b">Box title</text>
+      <text x="120" y="92" text-anchor="middle" class="t-s">small detail</text>
+      <line x1="220" y1="75" x2="300" y2="75" class="ln" marker-end="url(#a1)"/>
+      <rect x="300" y="40" width="200" height="70" rx="4" class="bx-a"/>
+      <text x="400" y="78" text-anchor="middle" class="t-b">Accent box</text>
+    </svg>
+    </div>
+    <figcaption>What to notice in the diagram.</figcaption>
+  </figure>
+
+  <!-- ============ Visual toolkit (assets/visuals.js). Prefer these to a hand-drawn SVG. ============
+       One div per figure: class "vfig", data-kind sch | wave | flow | iso, and ONE application/json script holding
+       the spec. visuals.js draws it, adds the caption and the controls. Keys are listed in SKILL.md "Visual toolkit".
+       Most specs belong in src/figures/<name>.json instead; build.py fills this empty form from that file:
+         <div class="vfig" data-kind="flow" data-spec="system"></div>
+       Place each figure right after the sentence that tells the reader what to do with it. -->
+
+  <!-- Block diagram as a file reference (the inline examples below show the spec format). -->
+  <!-- <div class="vfig" data-kind="flow" data-spec="system"></div> -->
+
+  <!-- Schematic: hover a wire or pin and its whole net lights up. -->
+  <div class="vfig" data-kind="sch"><script type="application/json">{
+    "w": 960, "h": 330, "scale": 2.8, "pad": 24,
+    "label": "An LED on pin D9 through a 330 ohm resistor to ground.",
+    "nets": {"LED": "D9 drives R1", "LED_A": "R1 to the LED's anode", "GND": "the LED's cathode back to the Nano's ground"},
+    "parts": [
+      {"type": "ic", "id": "U1", "at": [40, 20], "size": [60, 60], "name": "Arduino Nano", "value": "ATmega328P",
+       "pins": [{"n": "D9", "num": 12, "side": "right", "pos": 20, "net": "LED"}, {"n": "GND", "num": 29, "side": "bottom", "pos": 30, "net": "GND"}]},
+      {"type": "res", "id": "R1", "at": [150, 40], "rot": 270, "value": "330 Ω", "nets": ["LED", "LED_A"]},
+      {"type": "led", "id": "D1", "at": [205, 40], "rot": 180, "value": "red", "nets": ["GND", "LED_A"]},
+      {"type": "gnd", "at": [70, 90], "net": "GND"},
+      {"type": "gnd", "at": [240, 60], "net": "GND"}
+    ],
+    "wires": [
+      {"net": "LED", "from": "U1.D9", "to": "R1.1"},
+      {"net": "LED_A", "from": "R1.2", "to": "D1.2"},
+      {"net": "GND", "from": "D1.1", "to": [240, 60], "mode": "hv"}
+    ],
+    "caption": "What to notice: R1 is in series with the LED, so it sets the current. Pins are named PART.PIN (U1.D9, R1.1, D1.2); a two-pin part's pin 1 is listed first in its nets."
+  }</script></div>
+
+  <!-- Timing view: drag the two cursors; dtCalc turns the interval into something physical. -->
+  <div class="vfig" data-kind="wave"><script type="application/json">{
+    "w": 960, "t0": 0, "t1": 0.015,
+    "label": "TRIG pulses for 10 microseconds; ECHO stays high for 11.6 ms, the round trip to 2 m.",
+    "channels": [
+      {"name": "TRIG", "color": 2, "edges": [[0, 0], [0.0002, 1], [0.00021, 0]]},
+      {"name": "ECHO", "color": 6, "edges": [[0, 0], [0.00045, 1], [0.012098, 0]]},
+      {"name": "UART", "color": 3, "type": "bus", "segs": [[0.0125, 0.0145, "D,200"]]}
+    ],
+    "measure": [{"a": 0.00045, "b": 0.012098, "ch": 1, "label": "echo"}],
+    "cursors": [0.00045, 0.012098],
+    "dtCalc": {"label": "Distance at 20 °C", "expr": "dt*343.4/2", "unit": "m", "fix": 2},
+    "caption": "What to notice: the echo width is the distance; the cursors already sit on it."
+  }</script></div>
+
+  <!-- Flow with pictures: every node is drawn as the real thing ("kind") with real data on it.
+       Lanes for parallel paths, notes for the finding, packets for what moves. -->
+  <div class="vfig" data-kind="flow"><script type="application/json">{
+    "w": 960, "h": 250,
+    "label": "A technician orders a part on account; the supplier sends invoice 1234 for $233.49 on Net 30; the office keys it into the accounting system.",
+    "hint": "Click a picture to see what it does.",
+    "lanes": [{"x": 4, "y": 4, "w": 560, "h": 242, "label": "On account", "tone": "p2"}],
+    "nodes": [
+      {"id": "t", "kind": "person", "hat": true, "x": 30, "y": 69, "w": 56, "h": 70, "title": "Technician", "sub": "needs a part", "tone": "p1", "info": "Who buys."},
+      {"id": "s", "kind": "store", "sign": "SUPPLIER", "x": 150, "y": 66, "w": 90, "h": 76, "title": "Supplier", "sub": "bills monthly", "tone": "p4", "info": "Who sells."},
+      {"id": "i", "kind": "doc", "head": "INVOICE", "ref": "#1234  PO UNIT01", "lines": [["Filter", "79.89"], ["Labour, 1 h", "127.00"], ["HST 13%", "26.60"]], "total": "233.49", "stamp": "OWED",
+       "x": 310, "y": 40, "w": 120, "h": 128, "badge": "93", "title": "Invoice", "sub": "pay in 30 days", "tone": "p2", "info": "What is owed. The badge counts bills so far."},
+      {"id": "a", "kind": "monitor", "head": "ACCOUNTING  A/P", "cols": ["Vendor", "GL", "Amount"], "colw": [0.44, 0.22, 0.34], "rows": [["Supplier", "5750", "233.49"]],
+       "x": 600, "y": 58, "w": 140, "h": 92, "title": "Accounting", "sub": "typed by hand", "tone": "p6", "info": "The books."}
+    ],
+    "edges": [
+      {"from": "t", "to": "s", "label": "orders", "fromSide": "right", "toSide": "left", "tone": "p1"},
+      {"from": "s", "to": "i", "label": "bills", "fromSide": "right", "toSide": "left", "flow": true, "packet": "doc", "tone": "p4"},
+      {"from": "i", "to": "a", "label": "keyed", "fromSide": "right", "toSide": "left", "tone": "p2"}
+    ],
+    "notes": [{"x": 600, "y": 192, "w": 220, "title": "The finding", "text": "One line on the figure that says the point.", "at": [431, 130], "tone": "p2"}],
+    "caption": "What to notice: one colour per part, kept for the whole book, and real values on every document."
+  }</script></div>
+
+  <!-- Isometric 3D: Explode lifts parts with "explode": 1; the turn button rotates about "center". -->
+  <div class="vfig" data-kind="iso"><script type="application/json">{
+    "w": 960, "h": 300, "unit": 26, "origin": [480, 150], "center": [2, 2],
+    "label": "A sensor module on a carrier board, with its 30 degree detection cone.",
+    "explode": {"label": "Explode", "gap": 1.5, "start": 0}, "turn": true,
+    "parts": [
+      {"type": "box", "id": "pcb", "at": [0, 0, 0], "size": [4, 4, 0.2], "color": "p2", "label": "Carrier PCB", "sub": "illustrative size"},
+      {"type": "box", "id": "mod", "at": [0.5, 0.8, 0.2], "size": [0.5, 2.4, 1], "color": "p1", "explode": 1, "label": "Sensor"},
+      {"type": "cyl", "at": [1.0, 1.4, 0.7], "r": 0.4, "h": 0.4, "axis": "x", "color": "p1", "explode": 1},
+      {"type": "wedge", "apex": [1.4, 2, 0.7], "dir": 0, "half": 15, "r": 4, "color": "p1", "explode": 1}
+    ],
+    "caption": "What to notice: the cone, not the board, decides what the sensor can see. Sizes are illustrative."
+  }</script></div>
+
+  <!-- Predict first: put it BEFORE the explanation, where people usually guess wrong. -->
+  <div class="predict" data-answer="b">
+    <span class="label">Predict first</span>
+    <p>The question, with the setup in one sentence.</p>
+    <div class="opts"><button data-k="a">Tempting wrong answer</button><button data-k="b">Right answer</button><button data-k="c">Another wrong answer</button></div>
+    <div class="reveal" hidden><p>Why b is right, and why a is the usual guess.</p></div>
+  </div>
+
+  <!-- Draggable number: drag the value sideways; every .calc recomputes. Name the function the formula copies. -->
+  <p>At <span class="dragnum" data-name="d" data-min="0.2" data-max="4" data-step="0.05" data-fix="2">2.00</span> m the echo lasts
+    <span class="calc" data-expr="2*d/343.4*1000" data-fix="2"></span> ms (same formula as <code>module.py function()</code>).</p>
+
+  <!-- Coloured words: the same tone as the part in the figures. -->
+  <p>The <strong class="k-p1">sensor</strong> times the echo and the <strong class="k-p2">MCU</strong> reports it.</p>
+
+  <h3>The code</h3>
+  <p class="codefile"><code>src/package/module.py</code> &middot; <code>function_name()</code>, simplified</p>
+<pre><code class="language-python">def function_name(x):
+    return x  # a short snippet, never a whole file
+</code></pre>
+
+  <div class="box why"><span class="label">Why it's done this way</span><p>...</p></div>
+  <div class="box mistake"><span class="label">Common mistake</span><p>The misconception, then the correction.</p></div>
+  <div class="box number"><span class="label">The number</span><p><strong>85.7%</strong> ... <span class="src m">measured</span></p></div>
+  <div class="box interview"><span class="label">Say it like this</span><p>"..."</p></div>
+
+  <!-- A walk-through: one action per step, in order. -->
+  <ol class="steps">
+    <li><b>The clerk opens the app.</b> What happens, in one or two sentences.</li>
+    <li><b>The server checks who they are.</b> ...</li>
+  </ol>
+
+  <!-- A design decision (planning and architecture books). -->
+  <div class="decision"><span class="label">Decision</span><dl>
+    <dt>We chose</dt><dd>...</dd>
+    <dt>Because</dt><dd>...</dd>
+    <dt>Instead of</dt><dd>... (and why not)</dd>
+    <dt>To undo later</dt><dd><span class="undo moderate">moderate</span> what it would take</dd>
+  </dl></div>
+
+  <!-- End of chapter recap, just before the checks. -->
+  <div class="keywords"><dl>
+    <dt>Term</dt><dd>its meaning in one line</dd>
+  </dl></div>
+
+  <!-- A widget. Its script goes in widgets.js, headed by a comment naming the code it mirrors. -->
+  <div class="widget" id="w-example">
+    <span class="label">Try it</span>
+    <p class="title">What the widget lets you do</p>
+    <div class="controls">
+      <label for="ex-in">Input <input id="ex-in" type="text" value="#5d6485"></label>
+      <button class="btn primary" type="button" id="ex-go">Run</button>
+    </div>
+    <div class="stats" id="ex-stats"></div>
+  </div>
+
+  <div class="checks"><h4>Check yourself</h4>
+    <details class="q"><summary>A "why" or "what breaks if" question?</summary><div class="a"><p>The answer.</p></div></details>
+  </div>
+  <label class="done-row"><input type="checkbox" data-done="ch1"> I've studied this chapter</label>
+</section>
+
+<!-- ============ Interview chapter: the flashcard widget (ids are fixed; core.js needs them) ============ -->
+<section class="chapter" id="chN">
+  <p class="eyebrow">Chapter N</p>
+  <h2>Interview prep &amp; flashcards</h2>
+  <p class="lead">Knowing it and saying it under pressure are different skills.</p>
+
+  <h3>The 60-second story</h3>
+  <div class="box interview" id="story"><span class="label">Your story</span><p>"..."</p></div>
+
+  <h3>Resume lines</h3>
+  <div class="box number" id="bullets"><span class="label">Measured</span><ul><li>...</li></ul></div>
+  <p class="small">What not to claim.</p>
+
+  <h3>Flashcards</h3>
+  <p>Click a card (or press Space) to flip it. Answer out loud first. "Again" keeps the card in today's pile; "Got it" moves it to a box you'll see less often (a Leitner system, saved in your browser).</p>
+  <div class="widget" id="w-cards">
+    <span class="label">Practice</span>
+    <div class="deck-bar">
+      <label for="fc-filter">Deck <select id="fc-filter"><option value="due">Due today</option><option value="all">All cards</option></select></label>
+      <span id="fc-count"></span>
+      <button class="btn" type="button" id="fc-shuffle">Shuffle</button>
+      <button class="btn" type="button" id="fc-reset">Reset progress</button>
+    </div>
+    <div class="deck" style="margin-top:10px">
+      <div class="card" id="fc-card" tabindex="0" role="button" aria-label="Flashcard: click to flip"></div>
+    </div>
+    <div class="controls">
+      <button class="btn" type="button" id="fc-again">Again</button>
+      <button class="btn primary" type="button" id="fc-good">Got it</button>
+      <button class="btn" type="button" id="fc-prev">Previous</button>
+      <button class="btn" type="button" id="fc-next">Skip</button>
+    </div>
+  </div>
+
+  <h3>Follow-ups they will ask</h3>
+  <details class="q"><summary>"A follow-up question?"</summary><div class="a"><p>The answer.</p></div></details>
+  <label class="done-row"><input type="checkbox" data-done="chN"> I've studied this chapter</label>
+</section>
+
+<!-- ============ Glossary ============ -->
+<section class="chapter" id="chG">
+  <p class="eyebrow">Chapter N</p>
+  <h2>Glossary</h2>
+  <div class="tw"><table>
+    <thead><tr><th>Term</th><th>Meaning</th></tr></thead>
+    <tbody><tr><td>Term</td><td>One line.</td></tr></tbody>
+  </table></div>
+  <label class="done-row"><input type="checkbox" data-done="chG"> I've studied this chapter</label>
+</section>
+
+<!-- ============ Review plan & mixed quiz ============ -->
+<section class="chapter" id="chR">
+  <p class="eyebrow">Chapter N</p>
+  <h2>Review plan &amp; mixed quiz</h2>
+  <p class="lead">Spacing beats cramming, and mixing topics trains you to pick the right idea.</p>
+  <div class="tw"><table>
+    <thead><tr><th>When</th><th>Do this</th><th>Done when</th></tr></thead>
+    <tbody>
+      <tr><td>Day 1</td><td>...</td><td>...</td></tr>
+      <tr><td>Day 2</td><td>...</td><td>...</td></tr>
+      <tr><td>Day 4</td><td>...</td><td>...</td></tr>
+      <tr><td>Day 7</td><td>...</td><td>...</td></tr>
+      <tr><td>Day 14</td><td>...</td><td>...</td></tr>
+      <tr><td>Day 30</td><td>Teach it to someone, or ask Claude to "grill me"</td><td>...</td></tr>
+    </tbody>
+  </table></div>
+  <h3>Mixed quiz</h3>
+  <div class="checks">
+    <details class="q"><summary>1. A question that mixes two chapters?</summary><div class="a"><p>The answer.</p></div></details>
+  </div>
+  <label class="done-row"><input type="checkbox" data-done="chR"> I've studied this chapter</label>
+</section>

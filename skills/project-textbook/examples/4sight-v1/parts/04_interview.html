@@ -1,0 +1,132 @@
+<!-- part: Part III &middot; Interview -->
+
+<section class="chapter" id="ch18">
+  <p class="eyebrow">Chapter 18</p>
+  <h2>Interview prep &amp; flashcards</h2>
+  <p class="lead">Knowing it and saying it under pressure are different skills. The goal is to explain v1 honestly, defend every choice from more than one angle (cost, speed, what you knew), and land each answer on what you'd do now.</p>
+
+  <h3>The 60-second story</h3>
+  <div class="box interview" id="story"><span class="label">Your story</span><p>"4Sight started as a student competition prototype: smart glasses that warn blind users about obstacles at head height, which a cane misses. An Arduino on the frame timed two ultrasonic sensors and sent distances over USB serial; a host computer ran YOLOv8 on a webcam, matched each detection to the distance on its side, and played stereo audio so the sound came from the object's direction, with a ChatGPT description on request. It worked as a demo, but looking back the architecture had a real flaw: every warning went through one Python loop on the host, so a slow cloud call or a crash silenced them. So I redesigned it. In v2 a microcontroller owns the safety loop (an 8&times;8 time-of-flight sensor straight to vibration motors, with a watchdog), and a Raspberry Pi adds detection and speech on top. I've built and tested v2's software on my laptop first: 141 tests, and every number I quote is measured."</p></div>
+  <p class="small">Fill in the confirm items before you say it: the event and year, your part on the team, laptop or Pi, and only say "4th of 17" if you can name the event.</p>
+
+  <h3>Resume lines</h3>
+  <div class="box number" id="bullets"><span class="label">Honest versions</span><ul>
+    <li>4Sight &ndash; Smart-Glasses Prototype ([event, year], team of [n]) | Arduino, Python, OpenCV, YOLOv8</li>
+    <li>Arduino read two ultrasonic sensors and streamed distances over USB serial to a host running YOLOv8; fused detections with the ultrasonic ranges into directional (stereo-panned) audio cues.</li>
+    <li>Redesigned as 4Sight v2: safety loop on an RP2350 microcontroller, perception on a Raspberry Pi 5; host software built and tested first (141 tests).</li>
+  </ul></div>
+  <p class="small">Do not claim: "99% accuracy"; "on-device edge AI" for the ChatGPT part; "mobile &amp; cloud integration"; that the camera connected to the Arduino; a "custom-trained network" unless you confirm it; "3D audio" without saying it was stereo panning.</p>
+
+  <h3>Flashcards</h3>
+  <p>Click a card (or press Space) to flip it. Answer out loud first. "Again" keeps the card in today's pile; "Got it" moves it to a box you'll see less often (a Leitner system, saved in your browser).</p>
+  <div class="widget" id="w-cards">
+    <span class="label">Practice</span>
+    <div class="deck-bar">
+      <label for="fc-filter">Deck <select id="fc-filter"><option value="due">Due today</option><option value="all">All cards</option></select></label>
+      <span id="fc-count"></span>
+      <button class="btn" type="button" id="fc-shuffle">Shuffle</button>
+      <button class="btn" type="button" id="fc-reset">Reset progress</button>
+    </div>
+    <div class="deck" style="margin-top:10px">
+      <div class="card" id="fc-card" tabindex="0" role="button" aria-label="Flashcard: click to flip"></div>
+    </div>
+    <div class="controls">
+      <button class="btn" type="button" id="fc-again">Again</button>
+      <button class="btn primary" type="button" id="fc-good">Got it</button>
+      <button class="btn" type="button" id="fc-prev">Previous</button>
+      <button class="btn" type="button" id="fc-next">Skip</button>
+    </div>
+  </div>
+
+  <h3>Follow-ups they will ask: "why did you choose...?"</h3>
+  <p>Each answer has the same shape: <strong>why then</strong> (two or three honest reasons), <strong>what was wrong</strong> (with a number), <strong>what I'd do now</strong>.</p>
+  <details class="q"><summary>"Why an Arduino?"</summary><div class="a"><p><strong>Why then:</strong> cheap and everywhere; the team already knew the Arduino IDE; 5 V logic matched the 5 V HC-SR04 sensors with no level shifting; USB serial and power with one cable; examples for every sensor, so it worked in an afternoon before a competition deadline. <strong>What was wrong:</strong> 2 KB of SRAM, so it could only forward numbers; it never decided anything, so a host crash meant no warnings. <strong>Now:</strong> an RP2350 that owns the safety loop in C, with a watchdog and a standalone mode.</p></div></details>
+  <details class="q"><summary>"Why a laptop / a Raspberry Pi as the host?"</summary><div class="a"><p><strong>Laptop, why then:</strong> free (already owned), fast enough for YOLO without optimisation, everyone could develop on it. <strong>Pi, why then:</strong> cheap, small enough to wear, same Python and OpenCV. <strong>What was wrong:</strong> laptop not wearable; Pi CPU too slow for smooth YOLO on older models; either way safety sat behind an OS and a Python loop. <strong>Now:</strong> develop and measure on the laptop, then a Raspberry Pi 5 with an optional AI accelerator, and safety off the host entirely.</p></div></details>
+  <details class="q"><summary>"Why ultrasonic sensors?"</summary><div class="a"><p><strong>Why then:</strong> about two dollars each, in every kit, 5 V, four wires; they work in the dark and in sunlight and see glass. <strong>What was wrong:</strong> one number per wide cone (little direction), about 8 Hz each with two taking turns, cross-talk, temperature drift of about 6% in winter, soft coats absorb the chirp. <strong>Now:</strong> an 8&times;8 ToF (64 zones, direction for free, up to 15 Hz) as primary, and one ultrasonic kept as a backup for sunlight and glass.</p></div></details>
+  <details class="q"><summary>"Where did YOLO run, and how did the camera connect?"</summary><div class="a"><p>"On the host, not the Arduino: a 640&times;480 frame is 921,600 bytes against the Arduino's 2 KB, 450 times too big. The camera was a USB webcam into the host" (confirm). "The Arduino's job was the ultrasonic timing."</p></div></details>
+  <details class="q"><summary>"Why plain text over serial?"</summary><div class="a"><p><strong>Why then:</strong> working in minutes, readable in the Serial Monitor, bandwidth irrelevant (under 1% of the link). <strong>What was wrong:</strong> no checksum, no sequence numbers, no heartbeat, so corruption, loss or a dead Arduino went unnoticed. <strong>Now:</strong> COBS framing, CRC-16, sequence numbers, heartbeats both ways.</p></div></details>
+  <details class="q"><summary>"What was on the custom PCB?"</summary><div class="a"><p>"A carrier for the Arduino: connectors for the sensors and a button, decoupling capacitors, USB to the host. Everything was 5 V so no level shifting." If you can't remember the details: "I'd want to check my notes on the exact layout. What I'd put on a head board now is..." (I&sup2;C pull-ups, decoupling, motor drivers with flyback diodes, ESD on USB, test points, a USB hub).</p></div></details>
+  <details class="q"><summary>"What was the '3D audio'?"</summary><div class="a"><p>"Directional audio done as constant-power stereo panning by bearing: cos and sin of the pan angle, so loudness stays even across the middle. True 3D needs HRTFs, which I didn't need and which work poorly through bone conduction. In v2 urgent warnings are vibration, because beeps in the ears compete with traffic sounds."</p></div></details>
+  <details class="q"><summary>"Why ChatGPT, and was it on-device?"</summary><div class="a"><p>"It was a cloud API call, on request only: big value for little code. Detection ran locally on the host. In v2 the describe mode blurs faces on the device before sending, runs in its own thread with a timeout, and can never say 'clear' or 'safe'."</p></div></details>
+  <details class="q"><summary>"What didn't work?"</summary><div class="a"><p>"The architecture: warnings shared one loop with the slow and optional parts. Ultrasonic gave little direction and could cross-talk. Audio-only output competed with hearing. And we didn't measure anything, so I can't quote numbers for it, which is why v2 logs every measurement with its conditions."</p></div></details>
+  <details class="q"><summary>"If you had one week to improve v1, what would you do?"</summary><div class="a"><p>"Software first: timeouts and 'unknown' as a state, the slow parts in threads, a checked link with a heartbeat. Then the one hardware change that matters most: a vibration motor driven by the microcontroller so it can warn by itself when the host dies."</p></div></details>
+  <details class="q"><summary>"What was your part?"</summary><div class="a"><p>Confirm before the interview, and say it precisely ("I wrote the Python fusion and audio", "I laid out the PCB"...). Claiming the whole system when it was a team effort is easy to catch with one follow-up.</p></div></details>
+  <label class="done-row"><input type="checkbox" data-done="ch18"> I've studied this chapter</label>
+</section>
+
+<section class="chapter" id="ch19">
+  <p class="eyebrow">Chapter 19</p>
+  <h2>Glossary</h2>
+  <div class="tw"><table>
+    <thead><tr><th>Term</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td>8N1</td><td>Serial framing: 8 data bits, no parity, 1 stop bit, plus a start bit: 10 bits per byte.</td></tr>
+      <tr><td>API</td><td>A web endpoint you send a request to and get a response from, billed per use.</td></tr>
+      <tr><td>Arbiter</td><td>v2's cue chooser: priorities, rate limits, one announcement per tracked object, stale cues dropped, never "clear".</td></tr>
+      <tr><td>Baud</td><td>Symbols per second on a serial line; 115,200 baud with 8N1 carries 11,520 bytes per second.</td></tr>
+      <tr><td>Bearing</td><td>Horizontal angle from straight ahead (+ right); spoken as a clock direction, 30&deg; per hour.</td></tr>
+      <tr><td>Bone conduction</td><td>Headphones that send sound through the cheekbones, leaving the ears open.</td></tr>
+      <tr><td>Carrier board</td><td>A PCB that a ready-made module plugs into, adding connectors and support parts.</td></tr>
+      <tr><td>COBS</td><td>Consistent Overhead Byte Stuffing: binary framing where 0x00 only ever marks a frame's end.</td></tr>
+      <tr><td>COCO</td><td>The 80-class dataset most detectors are trained on; no stairs, curbs, poles or doors.</td></tr>
+      <tr><td>Constant-power pan law</td><td>Left = cos&theta;, right = sin&theta;: total power constant as a sound moves; centre &minus;3 dB each side.</td></tr>
+      <tr><td>CRC</td><td>Cyclic redundancy check: a checksum over a message; a mismatch means drop it.</td></tr>
+      <tr><td>Cross-talk</td><td>One ultrasonic sensor hearing another's chirp and reporting a false distance.</td></tr>
+      <tr><td>Decoupling</td><td>A capacitor at a part's power pins that supplies short current bursts locally.</td></tr>
+      <tr><td>Flash</td><td>Non-volatile program memory; 32 KB on the ATmega328P.</td></tr>
+      <tr><td>Focal length in pixels</td><td>fx = (width/2) / tan(horizontal FOV/2); 457 px for 640 px at 70&deg;.</td></tr>
+      <tr><td>Haptic</td><td>Touch feedback; here vibration motors on the temples.</td></tr>
+      <tr><td>HC-SR04</td><td>A common 5 V ultrasonic module: TRIG starts a ping, ECHO stays high for the round trip.</td></tr>
+      <tr><td>Heartbeat</td><td>A periodic "I'm alive" message; silence triggers a fallback.</td></tr>
+      <tr><td>HRTF</td><td>Head-related transfer function: how the head and ears filter sound from each direction; used for true 3D audio.</td></tr>
+      <tr><td>Interrupt</td><td>A hardware signal that pauses the program to run a short handler; D2/D3 on the Nano.</td></tr>
+      <tr><td>Multizone ToF</td><td>A light time-of-flight sensor returning a grid of distances (8&times;8 for the VL53L5CX).</td></tr>
+      <tr><td>NMS</td><td>Non-maximum suppression: removes duplicate overlapping boxes; YOLOv8 needs it, YOLO26 doesn't.</td></tr>
+      <tr><td>Pinhole model</td><td>Camera model: pixel offset = focal length in pixels &times; tan(angle).</td></tr>
+      <tr><td>pulseIn</td><td>Arduino function that times how long a pin stays HIGH; blocks while waiting.</td></tr>
+      <tr><td>Pull-up</td><td>A resistor holding a pin HIGH; a button then pulls it LOW when pressed.</td></tr>
+      <tr><td>SRAM</td><td>The microcontroller's working memory; 2 KB on the ATmega328P.</td></tr>
+      <tr><td>Super-loop</td><td>setup() once, then one endless loop doing every job in turn; no OS.</td></tr>
+      <tr><td>Text-to-speech</td><td>Software that reads text aloud.</td></tr>
+      <tr><td>Transducer</td><td>A part converting electrical signals to sound and back.</td></tr>
+      <tr><td>UVC</td><td>USB Video Class: the standard that makes webcams work without drivers.</td></tr>
+      <tr><td>Virtual COM port</td><td>The serial port a USB microcontroller board shows up as on the host.</td></tr>
+      <tr><td>Watchdog</td><td>A hardware timer the program must keep resetting; if it hangs, the chip reboots.</td></tr>
+      <tr><td>YOLO</td><td>"You Only Look Once": a one-pass object detector returning boxes, classes and confidences.</td></tr>
+    </tbody>
+  </table></div>
+  <label class="done-row"><input type="checkbox" data-done="ch19"> I've studied this chapter</label>
+</section>
+
+<section class="chapter" id="chR">
+  <p class="eyebrow">Chapter 20</p>
+  <h2>Review plan &amp; mixed quiz</h2>
+  <p class="lead">Spacing beats cramming, and mixing topics trains you to pick the right idea.</p>
+  <div class="tw"><table>
+    <thead><tr><th>When</th><th>Do this</th><th>Done when</th></tr></thead>
+    <tbody>
+      <tr><td>Day 1</td><td>Read Chapters 1&ndash;6; play with the ping simulator and the loop timeline</td><td>You can draw v1 and its wiring from memory</td></tr>
+      <tr><td>Day 2</td><td>Chapters 7&ndash;11; the camera lab, fusion playground and panned beeps; answer the section 2.3 confirm questions from your own records</td><td>Every "confirm" item has your answer or "I don't remember"</td></tr>
+      <tr><td>Day 4</td><td>Chapters 12&ndash;17; step through the journey and the upgrade path twice</td><td>You can give the latency budget and the 7 fixes in order without looking</td></tr>
+      <tr><td>Day 7</td><td>All flashcards; say the 60-second story out loud three times, timed</td><td>Story under 70 s, no "um, I think it was..."</td></tr>
+      <tr><td>Day 14</td><td>Mixed quiz below cold; redo the "why did you choose" follow-ups from three angles each</td><td>10 of 12 right; every "why" has cost, speed and what-I'd-do-now</td></tr>
+      <tr><td>Day 30</td><td>Teach it to someone, or ask Claude to "grill me as a Fidus embedded interviewer on 4Sight v1 and v2"</td><td>No answer claims something you can't back up</td></tr>
+    </tbody>
+  </table></div>
+  <h3>Mixed quiz</h3>
+  <div class="checks">
+    <details class="q"><summary>1. Why can't you fix v1's warning freeze by buying a faster laptop?</summary><div class="a"><p>The freeze comes from the architecture: the warnings wait behind a cloud call or die with a crash. Speed doesn't help a blocked or crashed loop; moving safety to its own microcontroller does (Ch. 12, 16).</p></div></details>
+    <details class="q"><summary>2. The left sensor reads 0.8 m; a person is detected at &minus;20&deg; and is really 2 m away. What does v1 say, and why?</summary><div class="a"><p>"Person, 11 o'clock, 1 metre": the left sensor reports the nearest echo in its cone (something at 0.8 m), and fusion pairs it with the person on that side (Ch. 3, 8).</p></div></details>
+    <details class="q"><summary>3. Why is 5 V logic an advantage in v1 and a problem in v2?</summary><div class="a"><p>The Nano and HC-SR04 are both 5 V, so they connect directly. v2's RP2350 is 3.3 V, so a 5 V ECHO needs a divider (1 k/2 k &rarr; 3.33 V) or a 3.3 V sensor (Ch. 5).</p></div></details>
+    <details class="q"><summary>4. A webcam with a wider lens is fitted and the code isn't changed. Which two outputs go wrong, in which direction?</summary><div class="a"><p>Bearings come out too small (objects seem nearer to straight ahead) and size-based distances too large, because the code's focal length in pixels is too big for the new lens (Ch. 7).</p></div></details>
+    <details class="q"><summary>5. What is the maximum range with a 25 ms <code>pulseIn</code> timeout at 20 &deg;C?</summary><div class="a"><p>0.025 s &times; 343.4 m/s / 2 = 4.29 m (Ch. 3, 4).</p></div></details>
+    <details class="q"><summary>6. Why does v2 still contain an ultrasonic sensor?</summary><div class="a"><p>Sensor diversity: sound ignores sunlight (which cuts the ToF's range to about 1.1 m at 5 klux) and reflects off glass, which light passes through (Ch. 3, 16).</p></div></details>
+    <details class="q"><summary>7. What three things does a plain text serial line fail to detect, and the v2 fix for each?</summary><div class="a"><p>Corruption (CRC-16), loss (sequence numbers), a dead sender (heartbeats); plus framing (COBS) (Ch. 6).</p></div></details>
+    <details class="q"><summary>8. Why is speech never used for urgent warnings?</summary><div class="a"><p>One phrase took 1.61 s (measured in v2); at 1.4 m/s that is over 2 m of walking. Beeps or vibration start in tens of milliseconds (Ch. 9, 12).</p></div></details>
+    <details class="q"><summary>9. What is the honest one-line answer to "was it edge AI?"</summary><div class="a"><p>"Detection ran locally on the host; the scene description was a cloud API call" (Ch. 2, 10).</p></div></details>
+    <details class="q"><summary>10. Which v1 improvement removes the most risk per dollar, and which needs the most money?</summary><div class="a"><p>The software fixes (timeouts, unknown-as-state, threads, a checked link) remove the most per dollar; the 8&times;8 ToF plus a new microcontroller costs the most (Ch. 17).</p></div></details>
+    <details class="q"><summary>11. How would you measure v1's end-to-end latency with only a phone?</summary><div class="a"><p>Film the person stepping in and the earphone sound (or an LED and a buzz) at 240 fps; frames between the two divided by 240 (Ch. 14).</p></div></details>
+    <details class="q"><summary>12. Name two v1 claims you must not repeat, and what to say instead.</summary><div class="a"><p>"99% accuracy" (say it wasn't properly evaluated) and "on-device edge AI" for the ChatGPT part (say detection was local, description was cloud). Also "mobile &amp; cloud integration" unless it existed (Ch. 15, 18).</p></div></details>
+  </div>
+  <label class="done-row"><input type="checkbox" data-done="chR"> I've studied this chapter</label>
+</section>
