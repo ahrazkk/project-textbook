@@ -10,6 +10,9 @@ The folder holds:
       or parts/     *.html files joined in name order (01_cover.html, 02_concepts.html, ...)
     cards.json      [["question", "answer"], ...] for the flashcard deck
     widgets.js      optional: one IIFE per interactive widget
+    lessons/        optional: <id>.json, one narrated lesson ("video overview") per chapter; the player
+                    (lesson.js, lesson.css) is added only when a book has lessons. Audio timing made by
+                    tts/render_lesson.py is read from <output folder>/lesson-audio/<id>/timing.json.
     figures/        optional: visual-toolkit specs. <div class="vfig" data-kind="sch" data-spec="board"></div>
                     is filled with figures/board.json at build time.
 
@@ -98,7 +101,59 @@ def check_script_syntax(script: str) -> None:
         raise SystemExit("the page's script does not parse (node --check):\n" + (result.stderr or result.stdout).strip())
 
 
-def build(folder: Path) -> str:
+def fnv(text: str) -> str:
+    """FNV-1a over UTF-16 code units: the same hash lesson.js and render_lesson.py use to spot stale audio."""
+    h = 0x811C9DC5
+    data = text.encode("utf-16-le")
+    for i in range(0, len(data), 2):
+        h ^= data[i] | (data[i + 1] << 8)
+        h = (h * 0x01000193) & 0xFFFFFFFF
+    return f"{h:08x}"
+
+
+def clip_texts(lesson: dict) -> dict[str, str]:
+    """Every clip a lesson can speak, by key: the narration, each answer's feedback, a drag's "done"."""
+    out: dict[str, str] = {}
+    for sc in lesson["scenes"]:
+        out[sc["id"]] = sc["say"]
+        st = sc.get("stop") or {}
+        for i, o in enumerate(st.get("opts") or []):
+            lead = "Right. " if o.get("ok") else "Not quite. "
+            out[f"{sc['id']}.a{i}"] = lead + o["why"] + (" " + st["explain"] if st.get("explain") else "")
+        if st.get("done"):
+            out[f"{sc['id']}.done"] = st["done"]
+    return out
+
+
+def load_lessons(folder: Path, out_dir: Path | None) -> dict:
+    """src/lessons/<id>.json, each with its audio timing when the voice pipeline has run."""
+    lessons: dict = {}
+    for path in sorted((folder / "lessons").glob("*.json")) if (folder / "lessons").is_dir() else []:
+        try:
+            lesson = json.loads(path.read_text(encoding="utf-8"))
+        except json.JSONDecodeError as e:
+            raise SystemExit(f"{path} is not valid JSON: {e}") from None
+        lid = lesson.get("id") or path.stem
+        ids = [sc.get("id") for sc in lesson.get("scenes", [])]
+        if not ids or len(set(ids)) != len(ids) or not all(ids):
+            raise SystemExit(f"{path}: every scene needs a unique id")
+        timing = (out_dir / "lesson-audio" / lid / "timing.json") if out_dir else None
+        if timing and timing.exists():
+            audio = json.loads(timing.read_text(encoding="utf-8"))
+            audio["base"] = f"lesson-audio/{lid}/"
+            texts = clip_texts(lesson)
+            for vid, voice in audio.get("voices", {}).items():
+                stale = [k for k, t in texts.items() if k in voice.get("clips", {}) and voice["clips"][k].get("h") != fnv(t)]
+                missing = [k for k in texts if k not in voice.get("clips", {})]
+                if stale or missing:
+                    print(f"warning: lesson {lid}, voice {vid}: {len(stale)} clip(s) stale, {len(missing)} missing; "
+                          "re-run render_lesson.py (those clips fall back to browser speech)", file=sys.stderr)
+            lesson["audio"] = audio
+        lessons[lid] = lesson
+    return lessons
+
+
+def build(folder: Path, out_dir: Path | None = None) -> str:
     meta = json.loads((folder / "meta.json").read_text(encoding="utf-8"))
     chapters = inline_figures(folder, read_chapters(folder))
     cards = json.loads((folder / "cards.json").read_text(encoding="utf-8"))
@@ -106,6 +161,14 @@ def build(folder: Path) -> str:
     widgets = widgets_file.read_text(encoding="utf-8") if widgets_file.exists() else ""
     check_widgets(widgets)
     visuals = HERE / "visuals.js"  # the visual toolkit: schematics, timing, isometric, block diagrams
+    lessons = load_lessons(folder, out_dir)
+    lesson_css = ""
+    if lessons:  # the lesson player, then the lessons' words (and audio timing) as LESSON_DATA
+        player = (HERE / "lesson.js").read_text(encoding="utf-8")
+        check_widgets(player)
+        data = json.dumps(lessons, ensure_ascii=True, separators=(",", ":")).replace("</", "<\\/")
+        widgets = player + "\nconst LESSON_DATA = " + data + ";\n" + widgets
+        lesson_css = (HERE / "lesson.css").read_text(encoding="utf-8")
     if visuals.exists():
         widgets = visuals.read_text(encoding="utf-8") + "\n" + widgets
 
@@ -148,7 +211,7 @@ def build(folder: Path) -> str:
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="{FONTS}">
-<style>{(HERE / 'style.css').read_text(encoding='utf-8')}</style>
+<style>{(HERE / 'style.css').read_text(encoding='utf-8')}{lesson_css}</style>
 
 <header class="topbar">
   <span class="brand">{title}</span>
@@ -203,5 +266,5 @@ if __name__ == "__main__":
         raise SystemExit(__doc__)
     output = Path(sys.argv[2])
     output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text(build(Path(sys.argv[1])), encoding="utf-8", newline="\n")
+    output.write_text(build(Path(sys.argv[1]), output.parent), encoding="utf-8", newline="\n")
     print(f"Wrote {output} ({output.stat().st_size:,} bytes)")

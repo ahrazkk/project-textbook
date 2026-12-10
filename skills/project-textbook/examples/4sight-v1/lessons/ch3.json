@@ -1,0 +1,37 @@
+{
+ "_about": "Example lesson for Chapter 3 (ultrasonic ranging). The words live here; the pictures are the ch3 views at the end of widgets.js. Every number is from Chapter 3's table.",
+ "id": "ch3",
+ "title": "Distance from an echo",
+ "blurb": "A short narrated walk-through of this chapter, with a prediction and a slider. Read the chapter below afterwards, as the reference.",
+ "finish": { "done": "ch3", "doneLabel": "Chapter 3", "next": "Next: read the chapter below as the reference, then try the ping simulator." },
+ "spoken": { "HC-SR04": "H C S R zero four" },
+ "scenes": [
+  { "id": "chirp", "title": "A shout and an echo",
+    "say": "The HC-SR04 measures distance the way you would in a canyon. It sends a 40 kilohertz chirp, too high for you to hear. The chirp bounces off a wall and comes back. The sensor times how long that took." },
+  { "id": "formula", "title": "Time into distance",
+    "say": "Sound travels about 343 metres per second at 20 degrees. The chirp goes there and back, so the distance is the speed times the time, divided by two. A wall 2 metres away answers in 11.6 milliseconds." },
+  { "id": "rule58", "title": "The divide-by-58 rule",
+    "say": "In the code, that sum becomes one division. At 20 degrees, each centimetre of distance adds about 58 microseconds of echo, so the code divides the echo time by 58. In cold air, sound is slower and the same rule reads too far: at minus 10 degrees, a wall 2 metres away reads 2.12 metres." },
+  { "id": "coat", "title": "Predict: a winter coat",
+    "say": "Quick prediction.",
+    "stop": { "type": "ask",
+      "q": "A person in a thick winter coat stands 1 m in front of the ultrasonic sensor. What does it most likely report?",
+      "opts": [
+        { "t": "About 100 cm", "why": "Only if enough sound comes back, and thick fabric soaks up most of the 40 kHz chirp." },
+        { "t": "No echo (-1), or the wall behind", "ok": true, "why": "Soft fabric absorbs much of the chirp, so the echo is too weak to trigger the receiver: the sensor times out, or hears the wall behind." },
+        { "t": "Something shorter than 1 m", "why": "Nothing here makes an echo arrive early; the fabric only weakens it." } ],
+      "explain": "That is why v1 needed the camera too." } },
+  { "id": "try", "title": "Try it: move the wall",
+    "say": "Try it. Drag the wall further away and watch the echo time grow.",
+    "stop": { "type": "try", "min": 20, "max": 400, "step": 10, "start": 100, "goal": 300, "show": 400,
+      "task": "Drag the wall out to 3 m or more, and read the echo time.",
+      "done": "Each metre adds about 5.8 ms. At 4 m the echo takes 23.3 ms, close to the 25 ms the code waits before it gives up.",
+      "label": "Wall", "aria": "Distance to the wall, in centimetres", "unit": "cm" } },
+  { "id": "recall", "title": "Three questions from memory", "short": true,
+    "say": "Last step. Three questions, from memory. Answer each one in your head, then reveal it.",
+    "stop": { "type": "recall", "qs": [
+      ["Both sensors fire at once and the left one reports 30 cm when nothing is near. What happened?", "Cross-talk: the left sensor heard the right one's chirp almost immediately and stopped its timer early. Fire them in turn with a gap of about 60 ms so echoes die out."],
+      ["Why does a heavy winter coat make the person \"disappear\"?", "Soft fabric absorbs much of the 40 kHz sound, so the echo is too weak to trigger the receiver; the sensor times out, or reports the wall behind."],
+      ["Why is ultrasonic still in the v2 design at all?", "Its failure modes are the opposite of the light-based ToF sensor's: sound ignores sunlight and reflects off glass doors."] ] } }
+ ]
+}

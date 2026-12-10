@@ -484,3 +484,134 @@
   $("#up-reset").addEventListener("click", () => { i = 0; render(); });
   render();
 })();
+
+/* ---------- Chapter 3: lesson (an example of the skill's lesson player).
+   The words are in lessons/ch3.json; the player is assets/lesson.js. This block draws each scene and
+   times its changes to the narration: beats[k] runs when sentence k starts, cues when the voice
+   reaches the quoted words, finish() leaves the scene's final picture. Numbers: Chapter 3's table. ---------- */
+(function () {
+  "use strict";
+  const root = document.getElementById("lesson-ch3");
+  if (!root || typeof Lesson === "undefined" || !LESSON_DATA.ch3) return;
+  const K = Lesson.kit, E = K.E, T = K.T, enter = K.enter, drawOn = K.drawOn, typeOn = K.typeOn, hide = K.hide, later = K.later, tween = K.tween;
+
+  const C20 = 331.3 + 0.606 * 20;                          // speed of sound at 20 C, m/s (the chapter's formula)
+  const echoMs = cm => 2 * cm / 100 / C20 * 1000;
+  const shown = cm => Math.round(echoMs(cm) * 10) / 10;       // what the readout shows (its last drum would otherwise sit between digits)
+
+  /* an HC-SR04 board, seen from the front: blue PCB, two silver transducers with mesh */
+  function sensor(p, x, y) {
+    const g = E("g", { transform: "translate(" + x + "," + y + ")" }, p);
+    E("rect", { x: 0, y: 0, width: 46, height: 112, rx: 4, fill: "#1f5fa8", stroke: "rgba(0,0,0,.4)" }, g);
+    [28, 84].forEach(cy => {
+      E("circle", { cx: 40, cy: cy, r: 21, fill: "#c9ccd1", stroke: "#7d828a", "stroke-width": 2 }, g);
+      E("circle", { cx: 40, cy: cy, r: 15, fill: "#3b3e44" }, g);
+      for (let i = -12; i <= 12; i += 4) E("line", { x1: 40 + i, y1: cy - 13, x2: 40 + i, y2: cy + 13, stroke: "#5b5f66", "stroke-width": 1 }, g);
+    });
+    T(g, 8, 60, "HC-SR04", { class: "ls-s", transform: "rotate(-90 8 60)", "text-anchor": "middle", style: "fill:#dfe8f5;font-size:10px" });
+    return g;
+  }
+  /* a brick wall at x, with a ruler from the sensor to it */
+  function wall(p, x) {
+    const g = E("g", {}, p), bricks = E("g", {}, g);
+    for (let r = 0; r < 9; r++) for (let c = 0; c < 2; c++) E("rect", { x: (r % 2 ? -10 : 0) + c * 30, y: 96 + r * 30, width: 28, height: 28, rx: 2, fill: "var(--wc2)", "fill-opacity": 0.75 }, bricks);
+    g.setAttribute("clip-path", "inset(0)");
+    const move = nx => g.setAttribute("transform", "translate(" + nx + ",0)");
+    move(x);
+    return { g: g, move: move };
+  }
+  function stage(st, label) {
+    const s = K.svg(st, label);
+    const sens = sensor(s, 70, 150);
+    const w = wall(s, 760);
+    const tx = { x: 116, y: 178 }, rx = { x: 116, y: 234 };
+    const stamp = E("g", { transform: "translate(600,30)" }, s);
+    T(stamp, 0, -6, "ECHO TIME", { class: "ls-k" });
+    const dr = K.drums(stamp, 0, 0, { digits: 2, decimals: 1, w: 30, h: 44 });
+    T(stamp, dr.width + 16, 32, "ms", { class: "ls-k2" });
+    return { s: s, sens: sens, w: w, tx: tx, rx: rx, stamp: stamp, dr: dr };
+  }
+  /* three expanding arcs from (x, y), towards +dir; returns the group */
+  function chirp(s, x, y, dir, reach, tone, ms) {
+    const g = E("g", {}, s);
+    for (let i = 0; i < 3; i++) {
+      const a = E("path", { d: "", fill: "none", stroke: tone, "stroke-width": 3, "stroke-linecap": "round" }, g);
+      later(i * 140, () => tween(0, 1, ms, k => {             // a 30-degree slice of a growing circle, fading as it travels
+        const r = 14 + k * reach, dx = dir * r * Math.cos(0.26), dy = r * Math.sin(0.26);
+        a.setAttribute("d", "M" + (x + dx) + "," + (y - dy) + " A" + r + "," + r + " 0 0 " + (dir > 0 ? 1 : 0) + " " + (x + dx) + "," + (y + dy));
+        a.setAttribute("stroke-opacity", String(k < 0.85 ? 1 - 0.5 * k : Math.max(0, (1 - k) / 0.15 * 0.57)));
+      }));
+    }
+    return g;
+  }
+
+  const VIEWS = {
+    __poster(art) {
+      const s = K.svg(art, "An ultrasonic sensor and a wall", 540);
+      sensor(s, 600, 170);
+      [40, 80, 120].forEach(r => E("path", { d: "M" + (646 + r * 0.88) + "," + (198 - r * 0.48) + " A" + r + "," + r + " 0 0 1 " + (646 + r * 0.88) + "," + (198 + r * 0.48), fill: "none", stroke: "var(--accent)", "stroke-width": 3, "stroke-linecap": "round" }, s));
+    },
+    chirp(st, api) {
+      const v = stage(st, "A sensor sends a chirp to a wall and times the echo");
+      hide(v.stamp); hide(v.w.g);
+      const go = () => chirp(v.s, v.tx.x, v.tx.y, 1, 620, "var(--accent)", 1100);
+      const back = () => chirp(v.s, 740, v.rx.y, -1, 600, "var(--wc5)", 1100);
+      api.beats = {
+        0: () => { enter(v.sens, { kind: "left" }); api.focus(v.sens, { pad: 14, zoom: 1.6 }); },
+        1: () => { api.unfocus(); go(); },
+        2: () => { enter(v.w.g, { kind: "right" }); later(300, back); },
+        3: () => { enter(v.stamp, { kind: "pop" }); later(200, () => v.dr.roll(0, shown(200), 1200)); api.focus(v.stamp, { pad: 12 }); },
+      };
+      api.cues = [["40 kilohertz", () => { const t = T(v.s, 200, 120, "40 kHz", { class: "ls-k2" }); enter(t, { kind: "up" }); }]];
+      api.finish = () => { enter(v.sens); enter(v.w.g); enter(v.stamp); v.dr.set(shown(200)); api.unfocus(); };
+    },
+    formula(st, api) {
+      const v = stage(st, "Distance equals speed times time, over two");
+      v.dr.set(0);
+      const f = [96, 132].map(y => hide(T(v.s, 200, y, "", { class: "ls-formula" })));
+      const ruler = hide(E("g", {}, v.s));
+      E("path", { d: "M120,366 H756 M120,358 V374 M756,358 V374", stroke: "var(--ink-2)", "stroke-width": 1.6, fill: "none" }, ruler);
+      T(ruler, 438, 392, "2 m", { class: "ls-k2", "text-anchor": "middle" });
+      api.beats = {
+        0: () => typeOn(f[0], "c = 343 m/s  (at 20 \u00b0C)"),
+        1: () => { typeOn(f[1], "d = c \u00b7 t / 2"); api.focus(f[1], { pad: 10, zoom: 1.4 }); },
+        2: () => { api.unfocus(); enter(ruler, { kind: "fade" }); drawOn(ruler.firstChild, { dur: 700 }); later(500, () => { v.dr.roll(0, shown(200), 1400); api.focus(v.stamp, { pad: 12 }); }); },
+      };
+      api.finish = () => { typeOn(f[0], "c = 343 m/s  (at 20 \u00b0C)", { dur: 1 }); typeOn(f[1], "d = c \u00b7 t / 2", { dur: 1 }); enter(ruler); v.dr.set(shown(200)); api.unfocus(); };
+    },
+    rule58(st) {
+      const s = K.svg(st, "readCm(): echo microseconds divided by 58");
+      T(s, 60, 60, "arduino/4sight_v1.ino \u00b7 readCm()", { class: "ls-k" });
+      T(s, 60, 110, "return us ? (long)(us / 58) : -1;", { class: "ls-formula" });
+      T(s, 60, 170, "20 \u00b0C: 58.2 \u00b5s per centimetre", { class: "ls-s2" });
+      T(s, 60, 206, "\u221210 \u00b0C: a wall at 2.00 m reads 2.12 m (6% too far)", { class: "ls-s2" });
+    },
+    coat(st, api) {
+      const v = stage(st, "A person in a thick coat, 1 m from the sensor");
+      v.w.move(860); v.dr.set(0);
+      const person = E("g", { transform: "translate(300,110)" }, v.s);
+      E("circle", { cx: 30, cy: 22, r: 20, fill: "#e0b48f" }, person);
+      E("path", { d: "M0,58 Q30,40 60,58 L66,210 H-6 Z", fill: "#4b3b5c" }, person);
+      api.reveal = () => { chirp(v.s, v.tx.x, v.tx.y, 1, 170, "var(--accent)", 700); later(900, () => api.focus(person, { pad: 14 })); };
+    },
+    try(st, api) {
+      const v = stage(st, "Drag the wall; the echo time follows");
+      const X = cm => 120 + cm / 400 * 680;
+      const lab = T(v.s, 0, 390, "", { class: "ls-k2", "text-anchor": "middle" });
+      const ruler = E("path", { d: "", stroke: "var(--ink-2)", "stroke-width": 1.6, fill: "none" }, v.s);
+      api.drive = cm => {
+        v.w.move(X(cm)); v.dr.set(shown(cm));
+        ruler.setAttribute("d", "M120,366 H" + X(cm) + " M120,358 V374 M" + X(cm) + ",358 V374");
+        lab.setAttribute("x", (120 + X(cm)) / 2); lab.textContent = fmt(cm / 100, 1) + " m";
+        return "echo " + fmt(echoMs(cm), 1) + " ms";
+      };
+      api.drive(100);
+    },
+    recall(st) {
+      const s = K.svg(st, "Recall", 160);
+      T(s, 480, 76, "From memory", { class: "ls-big", "text-anchor": "middle" });
+      T(s, 480, 112, "answer in your head first, then reveal", { class: "ls-s2", "text-anchor": "middle" });
+    },
+  };
+  Lesson.mount(root, LESSON_DATA.ch3, VIEWS);
+})();

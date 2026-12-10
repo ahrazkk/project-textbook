@@ -55,6 +55,7 @@ toolkit) is fixed and lives in `assets/`. You write the content and the figure s
    - `widgets.js` (optional): one IIFE per interactive widget. Widgets can call `V.flow(box, spec)`
      and the other `V.*` drawers.
    - `visual_plan.md`: the plan from "Plan the visuals first", kept for later updates.
+   - `lessons/` (later, optional): one narrated lesson per chapter; see "Phase 2: lessons".
 2. Run `python <skill>/assets/build.py docs/learn/src docs/learn/<Project>_Textbook.html`
    (`<skill>` is the folder this SKILL.md is in). It needs only Python 3.9+, no packages. It builds
    the table of contents and chapter count and inlines `figures/`. It fails on a missing spec,
@@ -358,6 +359,114 @@ not cut the recipe to save length.
      entry: rebuilding with this toolkit makes the page wider and runs the self-check, so an old
      book's figures will show their problems for the first time.
   5. Rebuild, run the checks above, and republish from the same file path if it was published.
+
+## Phase 2: lessons (video overviews)
+
+A lesson is a narrated, animated walk-through of one chapter, like a short explainer video, that
+stops to make the reader predict, drag, explain it back and recall. It sits at the top of its
+chapter ("Watch the lesson first"); the chapter below stays the reference.
+
+**The book comes first.** Write, build and check the whole book before any lesson, so Ahraz can
+start reading. Then make lessons chapter by chapter, each one by a background agent (in Claude
+Code, one background Agent or side session per chapter), so the book never waits on the videos.
+Give each agent: the chapter's part file, this section, the example lesson
+(`examples/4sight-v1/lessons/ch3.json` and the Chapter 3 block at the end of its `widgets.js`), and
+where to write. Review each lesson yourself (see "Check a lesson") before telling him it is ready.
+Render the voice last, once the words are final.
+
+### Files
+
+- `src/lessons/<chapter id>.json`: the words. `{ id, title, blurb, finish: { done, doneLabel, next },
+  spoken: { "written form": "how to say it" }, scenes: [...] }`. A scene is
+  `{ id, title, say, short?, stop? }`; `say` is the narration, a few sentences. Stops:
+  - `ask`: `{ q, opts: [{ t, ok?, why }], explain? }` (a prediction; one option has `ok`).
+  - `try`: `{ min, max, step, start, goal, show, task, done, label, aria, unit }` (a slider; passed
+    when the value reaches `goal`; "Show me" slides to `show`).
+  - `teach`: `{ model, got, replay?: { text, scene } }` (explain it back, then rate yourself).
+  - `recall`: `{ qs: [[question, answer], ...] }` (from memory, then reveal).
+  `finish.done` is the chapter's id, so finishing the lesson ticks "studied"; `finish.next` is HTML.
+- `widgets.js`: one IIFE per lesson that draws the pictures and ends with
+  `Lesson.mount(document.getElementById("lesson-<id>"), LESSON_DATA.<id>, VIEWS)`.
+- The chapter's part file: `<div class="lesson" id="lesson-<id>"></div>` after the goals box, under
+  an `<h3>Watch the lesson first</h3>` and one line. Classes only this lesson uses go in a `<style>`
+  at the top of that section, prefixed `ls-`.
+- `build.py` adds `assets/lesson.js` and `assets/lesson.css` only to books that have `lessons/`.
+
+### Drawing a scene
+
+`VIEWS[sceneId](stage, api)` draws one scene; `VIEWS.__poster(art)` draws the cover picture.
+Draw into `K.svg(stage, "what it shows")` (`K = Lesson.kit`), a 960 by 400 picture (`short: true`
+scenes are 960 by 160). Then tell the player what changes when:
+
+| `api.` | Does |
+|---|---|
+| `beats = { k: fn }` | `fn` runs when sentence `k` of `say` starts (sentences split on . ! ? and a space) |
+| `cues = [["exact words", fn]]` | `fn` runs when the voice reaches those words |
+| `finish = fn` | the scene's final picture: runs after the narration (or when the reader skips or pauses), once the beats' own timers are done. It must set everything a beat or its timers would |
+| `reveal = fn` | runs when an `ask` is answered |
+| `drive = v => text` | a `try` slider moved: update the picture, return a few words for screen readers |
+| `focus(target, { zoom, pad })` / `unfocus()` | the camera moves and a spotlight rings the target (a node, a list of nodes, or `{ x, y, w, h }`). `zoom: "auto"` fits it; set `node.lsFrame` to the part whose box counts |
+| `badge("Example numbers")` | the corner label: say when numbers are illustrative |
+| `later(ms, fn)`, `tween(a, b, ms, fn)` | timers and animations that stop when the scene changes |
+
+The kit: `E` (an SVG element; fill and stroke go into `style`, so the look's colours win), `T`
+(text), `H` (HTML), `grad`, `hide`, `enter(node, { kind: "up" | "pop" | "left" | "right" | "fade",
+delay })`, `drawOn` (a line draws itself), `typeOn`, `count`, `ping`, `drums` (rolling number drums:
+a meter, an odometer, a timer), `gauge` (a bar with threshold marks), `callout`. Text classes,
+in picture units: `ls-k` (14, caps), `ls-s` (15), `ls-k2` (18, bold), `ls-s2` (18), `ls-h` (22),
+`ls-formula` (20, mono), `ls-big` (40).
+
+**The standard for the pictures:**
+- Draw real things with real data (the machine, its meter, the sticker, the sensor, the wall, the
+  screen the user sees), never boxes and arrows. A toolkit `V.flow` figure is fine for "how the
+  parts connect".
+- One idea on screen at a time; the camera and spotlight go where the voice is. Something moves or
+  appears on every sentence, timed by beats and cues, eased, never jumping.
+- Every fact, number and "example"/"guess" label matches the chapter word for word. Change the
+  presentation, never the claims; re-check any claim you reword against the code.
+- Colours only from the look's variables (`--p1`..`--p6`, `--wc0`..`--wc7`, `--accent`, `--ink`,
+  `--ink-2`, `--ink-3`, `--paper`, `--panel`, `--rule`), so all four looks work.
+- Nothing overlaps or touches the frame (keep 12 units clear) at any beat; no text smaller than
+  `ls-k`. A readout shows the value rounded to the digits it has.
+
+### The voice
+
+Recorded narration, rendered on the user's own computer, is the default; the browser's speech is
+the fallback (and the only voice where no audio was rendered).
+
+- `assets/tts/render_lesson.py` renders every clip of every lesson with Kokoro-82M (open weights,
+  runs on the CPU, nothing leaves the computer). Setup is about 450 MB: **ask before installing it,
+  and never send a book's narration to an online voice service without asking**; the words may
+  describe a private codebase. Setup and usage are at the top of the script.
+- `python <skill>/assets/tts/render_lesson.py docs/learn/src docs/learn`
+  writes `docs/learn/lesson-audio/<id>/<voice>/*.mp3` and `timing.json`; rebuild the book after.
+  The voices are **Puck** (`am_puck`, American male, the default) and **Heart** (`af_heart`,
+  American female), both offered in the player's Voice menu; Ahraz chose them by ear. Other
+  `--voice` flags give other voices; `--scenes 3` records only the first scenes (a one-minute
+  preview). To try a new voice, make a `--sample voice_samples/Voice_1_bm_george.mp3` file per
+  candidate (default: the first 2 scenes; first letter a/b: American or British, second f/m) and
+  send the files to the user to play. Let the user choose by ear; you cannot hear them.
+- `spoken` fixes how the voice says tags, file names and numbers ("HC-SR04" is said as letters and
+  digits); captions keep the written form.
+- Each clip carries a hash of its words. After editing a scene's `say`, re-run the script (it only
+  renders what changed); until then that clip falls back to the browser's voice, with a console
+  warning.
+- The audio files sit next to the HTML and must travel with it. In a claude.ai chat, put the HTML
+  and `lesson-audio/` in one zip.
+
+### Check a lesson
+
+1. Build. Without Node.js, check the script in the browser: fetch the page, put its inline script
+   into a Blob `<script>`, and read `window.onerror`'s line and column.
+2. Choose voice "Off" and step through every scene with Next: let each finish, screenshot it, and
+   check one `.ls-cam` is on screen, nothing overlaps or is cut off, and the spotlight fits what it
+   rings. Pause mid-scene too: the picture must catch up to the scene's final state.
+3. Answer every stop wrong and right; use the slider's "Show me"; finish teach-back and recall.
+4. All four looks, theatre mode (F), a phone width, and reduced motion (patch `window.matchMedia` to
+   report `reduce`): nothing animates, every final picture still appears.
+5. With recorded audio: play two scenes; the caption highlight keeps up, and the beats land on
+   their words.
+6. The console has no errors.
 
 ## Changing this skill
 

@@ -17,7 +17,10 @@ skills/project-textbook/
     style.css  core.js            the page shell: layout, four looks, progress, flashcards
     visuals.js                    the figure toolkit: flow, wave, sch, iso
     chapter-template.html         copy-paste patterns for every chapter element
-  examples/4sight-v1/             a full example book's source (the visual standard)
+    lesson.js  lesson.css         the lesson player: narrated, animated chapter walk-throughs
+    tts/render_lesson.py          renders lesson narration offline with Kokoro-82M (optional)
+  examples/4sight-v1/             a full example book's source (the visual standard),
+                                  with one example lesson (lessons/ch3.json)
 ```
 
 ## Install
@@ -51,6 +54,17 @@ python skills\project-textbook\assets\build.py skills\project-textbook\examples\
 ```
 
 Then open `4sight.html` in a browser.
+
+## Lessons (video overviews)
+
+Once a book is written, each chapter can get a lesson: a narrated, animated walk-through that
+stops to ask you to predict, drag a slider, explain it back and recall. The words go in
+`src/lessons/<chapter>.json`, the pictures in `widgets.js`; see "Phase 2: lessons" in
+[`SKILL.md`](skills/project-textbook/SKILL.md). The example book's Chapter 3 has one.
+
+The voice can be recorded on your own computer, with nothing sent anywhere, using the open-weight
+Kokoro-82M model (about 450 MB to set up; see the top of `assets/tts/render_lesson.py`). Without
+recorded audio, a lesson uses the browser's built-in voice, or plays with captions only.
 
 ## Use it
 
