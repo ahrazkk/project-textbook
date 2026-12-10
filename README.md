@@ -29,10 +29,18 @@ git clone https://github.com/ahrazkk/project-textbook.git
 Copy-Item -Recurse project-textbook\skills\project-textbook "$HOME\.claude\skills\project-textbook"
 ```
 
-**claude.ai:** download `project-textbook.zip` from the
-[Releases](https://github.com/ahrazkk/project-textbook/releases) page (or zip the
-`skills/project-textbook` folder yourself, keeping the `project-textbook/` folder at the top),
-then upload it in claude.ai's Settings, in the Skills section.
+**claude.ai:** download [`project-textbook.zip`](project-textbook.zip) from this repo (also on
+the [Releases](https://github.com/ahrazkk/project-textbook/releases) page) and upload it in
+claude.ai's Settings, in the Skills section. Don't unzip it first. It holds one folder,
+`project-textbook/`, with `SKILL.md` at its top, which is the layout claude.ai expects.
+
+To rebuild the zip after changing the skill, run this from the repo folder. It keeps
+`project-textbook/` at the top. (Windows PowerShell's `Compress-Archive` writes backslashes into
+zip paths, so use `tar` instead.)
+
+```powershell
+tar.exe -a -c -f project-textbook.zip -C skills project-textbook
+```
 
 ## Try it
 
