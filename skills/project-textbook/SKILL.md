@@ -1,12 +1,28 @@
 ---
 name: project-textbook
-description: Builds a visual-first, interactive HTML study textbook for any project, with schematics, timing views, block diagrams, 3D, quizzes and flashcards. Use for a textbook or study guide, or to remake one.
+description: Builds a visual-first, interactive HTML study path (short lessons in prerequisite order, one on screen at a time) or a full textbook for any project, with schematics, timing views, block diagrams, 3D, quick checks and flashcards. Use for a textbook, study guide or study path, or to remake one.
 ---
 
 # Project textbook
 
-Ahraz learns a project by studying a textbook written for it, then explains it in interviews. The
+Ahraz learns a project by studying a book written for it, then explains it in interviews. The
 format is settled. Do not design a new one, and do not publish a plain explainer page instead.
+
+**Two forms, one toolkit:**
+
+- **Study path (the default).** Short lessons of a fixed length (about 6 minutes), shown one at a
+  time with Back and Next, in strict prerequisite order: every lesson uses only ideas taught before
+  it, and says what it builds on and what comes next. Ideas first, then the project, then the
+  resume, and only at the end how to put it into words. Ahraz found this far easier to learn from
+  than long chapters: seeing everything at once overwhelmed him. See "The study path" below.
+- **Textbook.** The long-chapter book (20 to 24 chapters, scrolling, every chapter with the full
+  recipe). Make one only when he asks for a textbook or reference book by that name, or to update a
+  book that is already a textbook. Everything from "The book's structure" to "Size" is about it.
+
+Both use the same figures, page shell, flashcards and checks. **Never use analogies** in either
+(no "think of it like", no comparison with everyday things): he finds them confusing. Explain with
+the real system itself, a picture of it, and its real numbers. A real-world example is fine only
+when it is the thing itself (a real I2C read on this board, a real failed CI job).
 
 **Visuals are half of every book, not decoration.** He learns from figures he can poke at, with
 words that tell him what to look at. A chapter that explains a mechanism in prose alone is
@@ -18,6 +34,7 @@ Paths in this skill are relative to the folder this SKILL.md is in, unless they 
 
 | Book | Canonical for |
 |---|---|
+| `assets/path-lesson-template.html` | One study-path lesson: length, order of parts, boxes, quick checks |
 | `examples/4sight-v1/` (the book's source, in copies of this skill packaged for claude.ai) or, on Ahraz's PC, `C:\Users\1kibr\Desktop\ResumeProjects\4sight\docs\learn\v1_src\` | The visual standard: all four figure kinds, predict blocks, coloured words, figure specs in `figures/`. Build it with `assets/build.py` to see it |
 | `C:\Users\1kibr\Desktop\ResumeProjects\4sight\docs\learn\4Sight_visuals_before_after.html` (PC only) | Each old hand-drawn figure next to its toolkit replacement: what "good" looks like |
 | `C:\Users\1kibr\Desktop\ResumeProjects\TriageBench\docs\learn\TriageBench_Textbook.html` (PC only) | Structure and writing for a software project |
@@ -31,13 +48,79 @@ they hold everything the format needs.
 
 ## Where it goes
 
-- **In a project (Claude Code):** `docs/learn/<Project>_Textbook.html`, with its source in
+- **In a project (Claude Code):** `docs/learn/<Project>_Study_Path.html` (or `_Textbook.html`), with its source in
   `docs/learn/src/`. It is a local study file. Check whether the project commits it before adding it
   to git (TriageBench does not). Publish it as an Artifact as well when Ahraz wants a link, from the
   same file path so the URL stays the same.
 - **In a chat with no project folder (claude.ai):** build in the working folder of the code sandbox
   and give him the finished `.html` file to download. It is one file that opens in any browser.
   Give him the source folder as a `.zip` too, so the book can be updated later without starting over.
+
+## The study path
+
+### Order: nothing before its prerequisites
+
+Plan the whole path before writing any lesson, as `visual_plan.md` plus a lesson list:
+
+1. **List every idea the project needs**, then sort them so each comes after everything it uses.
+   A lesson may only use words and ideas from earlier lessons. If two modules need each other,
+   split the idea that both use into its own earlier lesson.
+2. **Modules, in this order** (drop the ones that do not apply; names are examples):
+   - the ideas, simplest first, one module per field (hardware, then software, then AI), each module
+     ending with the idea the next one leans on;
+   - the project from zero: what it does, one real run step by step, each part, how we know it works,
+     the results;
+   - for interview prep: his resume lines decoded, then the employer's kind of problems worked
+     through with what he has learned;
+   - last, "Putting it into words": only now, how to say it in his own words. Teach what he did
+     before telling him how to talk about it. No rehearsed scripts to memorize and no "don't say"
+     lists: state facts plainly (what was built, what was measured, what was not done) and let him
+     choose his words.
+3. **A lesson is one idea.** About 350 to 600 words of main text, one figure, about 6 minutes. When
+   an idea needs more, make two lessons.
+
+### Lesson recipe
+
+Copy `assets/path-lesson-template.html`. In order:
+
+1. `<p class="eyebrow">`, `<h2>`, an empty `<p class="lmap">` (the build fills "Before this / Next"),
+   then `<p class="lead"><b>After this you can:</b> ...</p>`, one concrete thing.
+2. **In plain words:** two or three sentences with the whole idea. Define each new term at first use
+   with a dotted `.term`. The example is the real system.
+3. **The picture**, with one sentence before it saying what to look at: a toolkit figure, a widget or
+   a table. Its caption says what to notice.
+4. **How it works:** an `ol.steps` walk-through with the project's real numbers, each tagged
+   measured, computed or estimate.
+5. At most two boxes: `.box.why` labelled "In your projects" (where this shows up, with links; it may
+   point ahead), `.box.mistake` ("Common mix-up").
+6. `.box.interview` labelled "Explain it out loud": a 30-second prompt and a hidden model answer to
+   compare against.
+7. `div.checks` with two `details.q` quick checks ("why", "what breaks if", one about the figure), and
+   the done box `data-done="<id>"`.
+
+### Files and build
+
+Same folder as a textbook, except: `meta.json` gets `"modules"` (and optionally `"cover"` and
+`"minutes"`), and the lessons go in `path/<id>.html` instead of `parts/`. The format is in the
+docstring at the top of `assets/build.py`. `cards.json` holds about two cards per lesson.
+`python <skill>/assets/build.py docs/learn/src docs/learn/<Project>_Study_Path.html` numbers the
+lessons from the module order, writes every Before/Next line, relabels lesson links, and adds the
+start page (how to study, the plan, a map with done ticks and "Continue where you stopped"), the
+flashcards and the one-at-a-time player (arrow keys, a nudge to try the quick checks before Next, a
+Scroll mode toggle). Lesson ids are stable names (`hw3`, `rag2`); never number them by hand.
+
+### Check the order before calling it done
+
+1. `python <skill>/assets/check_path.py docs/learn/src` lists every dotted term used before the
+   lesson that defines it, lessons far from the fixed length, any analogy, and lessons missing a
+   picture or quick checks. Read each early term in context: define it where it is first used, or
+   move a lesson.
+2. **The newcomer read-through.** The script cannot see an idea used before it is taught in plain
+   words. Have readers (one subagent per module or two, each given only the lessons before its
+   range as what it already knows) read the lessons in order and stop at every word, step or claim
+   they could not follow from earlier lessons; they add a one-line definition at first use or a link
+   back, and report each fix. Rebuild after.
+3. Then the checks in "Check before calling it done" below (figures, console, looks).
 
 ## How to build one
 
@@ -116,9 +199,8 @@ Every concept chapter has these, in this order:
    that say the whole idea. Then a **`.tldr`** ("In one minute"): three to five plain bullets a
    tired reader can take in, ending with the one number or rule to remember.
 2. `.goals`: "After this chapter you can", three or four things he can *do*.
-3. **Intuition** in plain words, before any mechanism. Open with an **`.analogy`** ("Think of it
-   like") when an everyday comparison helps (a mailroom, a lock box, a site trailer), and say where
-   the comparison stops working. Name the parts with coloured words
+3. **Intuition** in plain words, before any mechanism, using the real system as the example (never
+   an analogy; see the top of this file). Name the parts with coloured words
    (`<strong class="k-p1">ultrasonic sensor</strong>`) in the tone they have in the figures.
 4. A **`.predict` block**, when this chapter holds one of the planned misconceptions.
 5. **The figure**, right after the intuition: a toolkit figure (or a widget when the idea needs
@@ -180,7 +262,8 @@ Every concept chapter has these, in this order:
   the glossary.
 - **Plain language.** He is the reader. Define a word before using it. No filler.
 - **Interview chapter** has: the 60-second story (numbers only from the Results chapter), resume
-  lines with what not to claim, the flashcard widget, and "Follow-ups they will ask".
+  lines with the facts behind each (what was built, measured, or not done), the flashcard widget,
+  and "Follow-ups they will ask". Facts to talk from, not a script to memorize.
 - **Review chapter** has a spaced plan (Day 1, 2, 4, 7, 14, 30) with a "done when" for each, and a
   mixed quiz of about 12 questions across chapters.
 
@@ -256,6 +339,7 @@ Spec keys (sizes in SVG units unless stated):
 
 Text helpers, no JavaScript needed:
 
+- `.analogy` exists only so old books still build. Do not use it.
 - `.predict` (Predict first): a question with two to four options, the answer hidden until the
   reader commits. Wrong options still reveal the why.
 - `.dragnum` and `.calc`: a number the reader drags sideways, and results that recompute from it.
@@ -361,6 +445,29 @@ not cut the recipe to save length.
   5. Rebuild, run the checks above, and republish from the same file path if it was published.
 
 ## Phase 2: lessons (video overviews)
+
+**Ask before making any video, and explain what you would make.** Videos are optional and are never
+started without his yes. Once the book or path is built and checked, ask once (AskUserQuestion where
+it exists, otherwise in your message), and in the question say plainly:
+
+- **What a video is here:** a narrated, animated walk-through of one lesson or chapter, about 3 to 5
+  minutes, drawn with the book's own figures, that stops to make him predict, drag a slider,
+  explain it back and recall. It sits at the top of its lesson; the lesson stays the reference.
+- **Which ones you suggest,** by name, and why those (the mechanisms that move: timing, a request's
+  journey, an algorithm step by step), not every lesson.
+- **What it costs:** one background agent per video and a review by you, so usage and time grow
+  with the count; give the count.
+- **The voice:** recorded offline with Kokoro (about 450 MB to install, nothing leaves the
+  computer), or the browser's own voice with no install, or captions only.
+- **The cheaper choices:** NotebookLM video and slide prompts written from the path (he adds the
+  lessons as a source and generates them himself), or links to good existing videos per lesson
+  (`videos.json`, shown as "Optional video first"; find and check each link before adding it).
+
+Then make only what he picked.
+
+In a study path, "lesson" means a path lesson, so call these videos when talking to him. A video
+for path lesson `hw3` is `src/lessons/hw3.json`, and its `<div class="lesson" id="lesson-hw3">` goes
+in `path/hw3.html` right after the lead.
 
 A lesson is a narrated, animated walk-through of one chapter, like a short explainer video, that
 stops to make the reader predict, drag, explain it back and recall. It sits at the top of its
@@ -470,6 +577,8 @@ the fallback (and the only voice where no audio was rendered).
 
 ## Changing this skill
 
+This skill lives at github.com/ahrazkk/project-textbook; commit and push changes there when he asks
+for the skill to be updated, and rebuild `project-textbook.zip` in the repo (see its README).
 Ahraz also has a copy of this skill uploaded to claude.ai, and that copy is a snapshot. After
 changing anything here on his PC, zip this folder as `project-textbook/` (SKILL.md, `assets/`,
 `examples/`) into `~/Downloads/project-textbook.zip`, and he uploads that again.

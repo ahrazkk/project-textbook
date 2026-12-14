@@ -81,7 +81,12 @@ def spoken_form(chunk: str, spoken: dict[str, str]) -> tuple[str, list[tuple[int
     for m in re.finditer(r"\S+", chunk):
         w = m.group(0)
         for k, v in spoken.items():
-            if w.startswith(k):
+            if k.startswith("="):                      # local addition: "=eval" matches the whole word only
+                core = w.rstrip(".,;:!?\"')")
+                if core == k[1:]:
+                    w = v + w[len(core):]
+                    break
+            elif w.startswith(k):
                 w = v + w[len(k):]
                 break
         if out:
@@ -172,7 +177,7 @@ def write_audio(path_no_ext: Path, audio, sr) -> Path:
     import soundfile as sf
     path_no_ext.parent.mkdir(parents=True, exist_ok=True)
     for ext, fmt, sub in ((".mp3", "MP3", None), (".ogg", "OGG", "VORBIS"), (".wav", "WAV", "PCM_16")):
-        p = path_no_ext.with_suffix(ext)
+        p = path_no_ext.parent / (path_no_ext.name + ext)   # not with_suffix: clip keys like coat.a0 contain a dot
         try:
             sf.write(str(p), audio, sr, format=fmt, subtype=sub)
             return p
